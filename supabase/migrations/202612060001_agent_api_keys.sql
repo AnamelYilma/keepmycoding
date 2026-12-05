@@ -1,6 +1,7 @@
 -- Migration: Agent API Keys (MCP)
 -- Description: Personal keys that let a user's AI agent create private challenges through /api/mcp.
--- Only a SHA-256 hash of each key is stored. Agent calls go through SECURITY DEFINER functions,
+-- Only a SHA-256 hash of each key is stored and the functions hash the raw key themselves,
+-- so a leaked hash is not a working credential. Agent calls go through SECURITY DEFINER functions,
 -- so the app never needs the service-role key on this path.
 
 -- 1. Create agent_api_keys table
@@ -32,11 +33,13 @@ create policy "Users can create their agent keys"
 create policy "Users can revoke their agent keys"
   on public.agent_api_keys for update to authenticated
   using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
+  with check (user_id = (select auth.uid()) and revoked_at is not null);
 
 revoke all on public.agent_api_keys from anon, authenticated;
-grant select, insert on public.agent_api_keys to authenticated;
--- Owners may only set revoked_at; name, hash and owner stay fixed.
+-- key_hash is never readable through the API.
+grant select (id, user_id, name, key_prefix, created_at, last_used_at, revoked_at) on public.agent_api_keys to authenticated;
+grant insert on public.agent_api_keys to authenticated;
+-- Owners may only set revoked_at (never back to null); name, hash and owner stay fixed.
 grant update (revoked_at) on public.agent_api_keys to authenticated;
 grant all on public.agent_api_keys to service_role;
 
@@ -62,8 +65,8 @@ create trigger agent_api_keys_limit
   before insert on public.agent_api_keys
   for each row execute function public.enforce_agent_key_limit();
 
--- 4. Resolve an active key to its owner. Records use at most once per minute.
-create or replace function public.agent_key_owner(p_key_hash text)
+-- 4. Resolve an active raw key to its owner. Records use at most once per minute.
+create or replace function public.agent_key_owner(p_key text)
 returns uuid
 language plpgsql
 security definer
@@ -73,7 +76,7 @@ declare
   v_key public.agent_api_keys%rowtype;
 begin
   select * into v_key from public.agent_api_keys k
-  where k.key_hash = p_key_hash and k.revoked_at is null;
+  where k.key_hash = encode(sha256(convert_to(p_key, 'UTF8')), 'hex') and k.revoked_at is null;
 
   if not found then
     return null;
@@ -89,7 +92,7 @@ $$;
 
 -- 5. Create a private challenge and its solution in one transaction for the key owner.
 create or replace function public.agent_create_challenge(
-  p_key_hash text,
+  p_key text,
   p_title text,
   p_summary text,
   p_topic text,
@@ -114,11 +117,13 @@ declare
   v_owner_name text;
   v_challenge_id uuid;
 begin
-  v_user_id := public.agent_key_owner(p_key_hash);
+  v_user_id := public.agent_key_owner(p_key);
   if v_user_id is null then
     raise exception 'Invalid agent key' using errcode = '28000';
   end if;
 
+  -- Counts every challenge the user saved in the last hour; the lock stops parallel calls racing past it.
+  perform pg_advisory_xact_lock(hashtext('agent_create_challenge:' || v_user_id::text));
   if (select count(*) from public.challenges c
       where c.owner_id = v_user_id and c.created_at > now() - interval '1 hour') >= 20 then
     raise exception 'Hourly challenge limit reached' using errcode = 'P0001';
@@ -145,7 +150,7 @@ end;
 $$;
 
 -- 6. List the key owner's challenges (metadata only, never solutions).
-create or replace function public.agent_list_challenges(p_key_hash text, p_limit integer default 20)
+create or replace function public.agent_list_challenges(p_key text, p_limit integer default 20)
 returns table (
   id uuid,
   title text,
@@ -164,7 +169,7 @@ as $$
 declare
   v_user_id uuid;
 begin
-  v_user_id := public.agent_key_owner(p_key_hash);
+  v_user_id := public.agent_key_owner(p_key);
   if v_user_id is null then
     raise exception 'Invalid agent key' using errcode = '28000';
   end if;
@@ -179,7 +184,7 @@ end;
 $$;
 
 -- 7. Function access: the MCP route calls these with the publishable key and no session.
--- A caller must hold the raw key to produce a matching hash.
+-- A caller must hold the raw key; the stored hash alone does not match.
 revoke all on function public.enforce_agent_key_limit() from public, anon, authenticated;
 revoke all on function public.agent_key_owner(text) from public;
 revoke all on function public.agent_create_challenge(text, text, text, text, text, smallint, smallint, text, jsonb, text, text, text, text, jsonb) from public;

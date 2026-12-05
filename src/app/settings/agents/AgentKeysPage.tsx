@@ -25,7 +25,7 @@ const CLIENTS: { id: ClientId; label: string }[] = [
 function setupSnippet(client: ClientId, endpoint: string): string {
   switch (client) {
     case 'claude':
-      return `export KEEPCODING_KEY="<your key>"\nclaude mcp add --transport http keepcoding ${endpoint} --header "Authorization: Bearer $KEEPCODING_KEY"`;
+      return `# User scope keeps the key in your home config, out of project files\nclaude mcp add --transport http --scope user keepcoding ${endpoint} --header "Authorization: Bearer <your key>"`;
     case 'cursor':
       return `// ~/.cursor/mcp.json (set KEEPCODING_KEY in your shell profile)\n{\n  "mcpServers": {\n    "keepcoding": {\n      "url": "${endpoint}",\n      "headers": { "Authorization": "Bearer \${env:KEEPCODING_KEY}" }\n    }\n  }\n}`;
     case 'codex':
@@ -198,13 +198,12 @@ export default function AgentKeysPage({ endpoint }: { endpoint: string }) {
             <Terminal size={15} className="text-zinc-400" aria-hidden="true" />
             Connect your agent
           </h2>
-          <div className="mt-3 flex flex-wrap gap-1" role="tablist" aria-label="Agent">
+          <div className="mt-3 flex flex-wrap gap-1" role="group" aria-label="Agent">
             {CLIENTS.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                role="tab"
-                aria-selected={client === item.id}
+                aria-pressed={client === item.id}
                 onClick={() => setClient(item.id)}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 ${
                   client === item.id ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:bg-zinc-950 hover:text-zinc-200'

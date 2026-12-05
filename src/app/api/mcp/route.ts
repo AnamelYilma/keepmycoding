@@ -2,14 +2,15 @@ import { createMcpHandler } from 'mcp-handler';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { prepareChallenge } from '@/lib/challenges/prepare';
-import { hashAgentKey, isAgentKeyFormat } from '@/lib/agent-keys';
+import { isAgentKeyFormat } from '@/lib/agent-keys';
 import { CHALLENGE_TYPES, SUPPORTED_LANGUAGES, TRACK_DEFINITIONS, generateMasterPrompt } from '@/lib/prompts/master-prompt';
 
 // Remote MCP server: an AI agent holding a user's personal key creates private challenges for that user.
 // Key checks and writes run in SECURITY DEFINER functions (see 202612060001_agent_api_keys.sql),
 // so this route only uses the publishable key and never the service-role key.
 
-const MAX_BODY_BYTES = 400_000;
+// 300,000-character challenge_text, worst case 4 bytes per character plus JSON escaping.
+const MAX_BODY_BYTES = 1_500_000;
 
 function getSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -26,10 +27,10 @@ function text(value: string, isError = false) {
   return { content: [{ type: 'text' as const, text: value }], isError };
 }
 
-function keyHashFrom(ctx: { http?: { authInfo?: { extra?: Record<string, unknown> } } }): string {
-  const keyHash = ctx.http?.authInfo?.extra?.keyHash;
-  if (typeof keyHash !== 'string') throw new Error('Missing agent key.');
-  return keyHash;
+function agentKeyFrom(ctx: { http?: { authInfo?: { token?: string } } }): string {
+  const key = ctx.http?.authInfo?.token;
+  if (typeof key !== 'string') throw new Error('Missing agent key.');
+  return key;
 }
 
 const AGENT_INSTRUCTIONS = `
@@ -96,7 +97,7 @@ const mcpHandler = createMcpHandler(
 
         const c = prepared.challenge;
         const { data: id, error } = await getSupabase().rpc('agent_create_challenge', {
-          p_key_hash: keyHashFrom(ctx),
+          p_key: agentKeyFrom(ctx),
           p_title: c.title,
           p_summary: c.summary,
           p_topic: c.topic,
@@ -114,7 +115,7 @@ const mcpHandler = createMcpHandler(
 
         if (error || typeof id !== 'string') {
           if (error?.message?.includes('Hourly challenge limit reached')) {
-            return text('Hourly limit reached: 20 challenges per hour. Try again later.', true);
+            return text('Hourly limit reached: 20 new challenges per hour across your account. Try again later.', true);
           }
           return text('Could not save the challenge. Please retry.', true);
         }
@@ -133,7 +134,7 @@ const mcpHandler = createMcpHandler(
       },
       async ({ limit }, ctx) => {
         const { data, error } = await getSupabase().rpc('agent_list_challenges', {
-          p_key_hash: keyHashFrom(ctx),
+          p_key: agentKeyFrom(ctx),
           p_limit: limit ?? 20,
         });
         if (error) return text('Could not load challenges. Please retry.', true);
@@ -153,21 +154,47 @@ function unauthorized(message: string) {
   );
 }
 
+function tooLarge() {
+  return Response.json({ error: 'Request body too large.' }, { status: 413 });
+}
+
+/** Reads at most MAX_BODY_BYTES, whatever content-length claims (it can be missing or wrong). */
+async function readLimitedBody(req: Request): Promise<Uint8Array | null> {
+  if (!req.body) return new Uint8Array();
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
 async function handler(req: Request): Promise<Response> {
   const contentLength = Number(req.headers.get('content-length') ?? 0);
-  if (contentLength > MAX_BODY_BYTES) {
-    return Response.json({ error: 'Request body too large.' }, { status: 413 });
-  }
+  if (!Number.isFinite(contentLength) || contentLength > MAX_BODY_BYTES) return tooLarge();
 
   const [scheme, token] = req.headers.get('authorization')?.split(' ') ?? [];
   if (scheme?.toLowerCase() !== 'bearer' || !token || !isAgentKeyFormat(token)) {
     return unauthorized('Missing or malformed KeepCoding agent key.');
   }
 
-  const keyHash = hashAgentKey(token);
   let userId: unknown;
   try {
-    const { data, error } = await getSupabase().rpc('agent_key_owner', { p_key_hash: keyHash });
+    const { data, error } = await getSupabase().rpc('agent_key_owner', { p_key: token });
     if (error) return Response.json({ error: 'Could not verify the agent key.' }, { status: 503 });
     userId = data;
   } catch {
@@ -175,14 +202,16 @@ async function handler(req: Request): Promise<Response> {
   }
   if (typeof userId !== 'string') return unauthorized('Invalid or revoked KeepCoding agent key.');
 
-  // mcp-handler passes req.auth to tools as ctx.http.authInfo. Only the hash travels further.
-  (req as Request & { auth?: unknown }).auth = {
-    token: keyHash,
-    clientId: userId,
-    scopes: [],
-    extra: { keyHash },
-  };
-  return mcpHandler(req);
+  let forwarded = req;
+  if (req.method === 'POST') {
+    const body = await readLimitedBody(req);
+    if (!body) return tooLarge();
+    forwarded = new Request(req.url, { method: req.method, headers: req.headers, body: body as BodyInit });
+  }
+
+  // mcp-handler passes req.auth to tools as ctx.http.authInfo; the key stays server-side.
+  (forwarded as Request & { auth?: unknown }).auth = { token, clientId: userId, scopes: [] };
+  return mcpHandler(forwarded);
 }
 
 export { handler as GET, handler as POST, handler as DELETE };

@@ -23,7 +23,7 @@ function startFakeSupabase(): Promise<http.Server> {
       const fn = req.url?.match(/\/rest\/v1\/rpc\/([a-z_]+)/)?.[1] ?? '';
       const body = raw ? JSON.parse(raw) : {};
       rpcCalls.push({ fn, body });
-      const owner = activeKeys.get(body.p_key_hash) ?? null;
+      const owner = typeof body.p_key === 'string' ? activeKeys.get(hashAgentKey(body.p_key)) ?? null : null;
       res.setHeader('Content-Type', 'application/json');
       if (fn === 'agent_key_owner') return res.end(JSON.stringify(owner));
       if (!owner) {
@@ -124,8 +124,8 @@ async function runTestSuite() {
     const createdText: string = created.json?.result?.content?.[0]?.text ?? '';
     assert(!created.json?.result?.isError && createdText.includes(`https://keepcoding.test/challenges/${CHALLENGE_ID}`), `Create must return the challenge link: ${createdText}`);
     const createCall = rpcCalls.find((call) => call.fn === 'agent_create_challenge');
-    assert(createCall?.body.p_key_hash === hash, 'Create must identify the owner by key hash');
-    assert(!JSON.stringify(rpcCalls).includes(key), 'The raw key must never leave the route');
+    assert(createCall?.body.p_key === key, 'Create must identify the owner by key');
+    assert(!createdText.includes(key), 'The key must never appear in tool output');
     assert(!('reference' in (createCall.body.p_challenge as object)), 'Solver copy must not include the reference');
 
     const invalid = await callMcp(POST, key, 'tools/call', {
@@ -136,6 +136,21 @@ async function runTestSuite() {
 
     const mine = await callMcp(POST, key, 'tools/call', { name: 'list_my_challenges', arguments: {} });
     assert((mine.json?.result?.content?.[0]?.text ?? '').includes('Saved one'), 'List must return the owner challenges');
+
+    const oversized = new ReadableStream({
+      start(controller) {
+        const chunk = new Uint8Array(500_000).fill(32);
+        for (let i = 0; i < 4; i++) controller.enqueue(chunk);
+        controller.close();
+      },
+    });
+    const big = await POST(new Request('http://localhost:3002/api/mcp', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: oversized,
+      duplex: 'half',
+    } as RequestInit));
+    assert(big.status === 413, `Oversized body without content-length must return 413, got ${big.status}`);
 
     activeKeys.delete(hash);
     assert((await callMcp(POST, key, 'tools/list')).res.status === 401, 'Revoked key must return 401 on the next call');

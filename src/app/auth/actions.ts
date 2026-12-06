@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { createSupabaseServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
+import { formatAuthError, SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/errors';
 import { safeDestination } from '@/lib/utils';
 
 export type AuthActionResult = { error?: string; success?: string };
@@ -20,19 +21,8 @@ function getText(data: FormData, key: string) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function authError(error: { code?: string; message?: string }, fallback: string) {
-  if (error.code === 'email_not_confirmed') return 'Check your email and confirm your address before signing in.';
-  if (error.code === 'invalid_credentials') return 'That email and password combination was not recognized.';
-  if (error.code === 'weak_password') return 'Choose a stronger password and try again.';
-  if (error.code === 'user_already_exists') return 'An account may already exist for this email. Try signing in or resetting your password.';
-  if (error.code === 'over_email_send_rate_limit') return 'Too many email requests. Wait a little and try again.';
-  if (error.code === 'same_password') return 'Choose a password you have not used before.';
-  if (error.code === 'email_address_invalid') return 'Enter a valid email address.';
-  if (error.code === 'signup_disabled') return 'Sign-ups are currently disabled.';
-  if (error.message && !error.message.includes('apiKey') && !error.message.includes('token') && !error.message.includes('password')) {
-    return error.message;
-  }
-  return fallback;
+function authError(error: unknown, fallback: string) {
+  return formatAuthError(error, fallback);
 }
 
 function configurationError(): AuthActionResult | null {
@@ -47,9 +37,15 @@ export async function signInAction(_previousState: AuthActionResult, formData: F
   const next = safeDestination(formData.get('next') as string | null);
   if (!email || !password) return { error: 'Enter your email and password.' };
 
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: authError(error, 'We could not sign you in. Please try again.') };
+  let signInError: unknown = null;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    signInError = error;
+  } catch (cause) {
+    return { error: authError(cause, SERVICE_UNAVAILABLE_MESSAGE) };
+  }
+  if (signInError) return { error: authError(signInError, 'We could not sign you in. Please try again.') };
   redirect(next);
 }
 
@@ -74,31 +70,40 @@ export async function signUpAction(_previousState: AuthActionResult, formData: F
     return { error: 'Choose a valid role and experience level.' };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const siteUrl = await getSiteUrl();
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      emailRedirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(next)}`,
-      data: { full_name: fullName, developer_role: role, experience_level: level, gender: gender || null },
-    },
-  });
+  let shouldRedirect = false;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const siteUrl = await getSiteUrl();
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(next)}`,
+        data: { full_name: fullName, developer_role: role, experience_level: level, gender: gender || null },
+      },
+    });
 
-  if (error) return { error: authError(error, 'We could not create your account. Please try again.') };
+    if (error) return { error: authError(error, 'We could not create your account. Please try again.') };
 
-  // Detect Supabase anti-enumeration empty identities for existing accounts
-  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-    return { error: 'An account may already exist for this email. Try signing in or resetting your password.' };
+    // Detect Supabase anti-enumeration empty identities for existing accounts
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return { error: 'An account may already exist for this email. Try signing in or resetting your password.' };
+    }
+
+    if (data.session) {
+      shouldRedirect = true;
+    } else {
+      // Attempt immediate sign-in if confirmations are disabled or auto-confirmed
+      const signInRes = await supabase.auth.signInWithPassword({ email, password });
+      if (signInRes.data?.session) {
+        shouldRedirect = true;
+      }
+    }
+  } catch (cause) {
+    return { error: authError(cause, SERVICE_UNAVAILABLE_MESSAGE) };
   }
 
-  if (data.session) redirect(next);
-
-  // Attempt immediate sign-in if confirmations are disabled or auto-confirmed
-  const signInRes = await supabase.auth.signInWithPassword({ email, password });
-  if (signInRes.data?.session) {
-    redirect(next);
-  }
+  if (shouldRedirect) redirect(next);
 
   return { success: 'Check your inbox for a confirmation link. Confirm your email to finish creating your account.' };
 }
@@ -109,12 +114,16 @@ export async function requestPasswordResetAction(_previousState: AuthActionResul
   const email = getText(formData, 'email').toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter a valid email address.' };
 
-  const supabase = await createSupabaseServerClient();
-  const siteUrl = await getSiteUrl();
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${siteUrl}/auth/callback?next=/reset-password`,
-  });
-  if (error) return { error: authError(error, 'We could not send the reset email. Please try again.') };
+  try {
+    const supabase = await createSupabaseServerClient();
+    const siteUrl = await getSiteUrl();
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${siteUrl}/auth/callback?next=/reset-password`,
+    });
+    if (error) return { error: authError(error, 'We could not send the reset email. Please try again.') };
+  } catch (cause) {
+    return { error: authError(cause, SERVICE_UNAVAILABLE_MESSAGE) };
+  }
   return { success: 'If an account exists for that email, a password reset link is on its way.' };
 }
 
@@ -126,18 +135,28 @@ export async function updatePasswordAction(_previousState: AuthActionResult, for
   if (password.length < 8) return { error: 'Use at least 8 characters for your password.' };
   if (password !== confirmPassword) return { error: 'The passwords do not match.' };
 
-  const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: 'This reset link is missing or expired. Request another one.' };
-  const { error } = await supabase.auth.updateUser({ password });
-  if (error) return { error: authError(error, 'We could not update your password. Request a fresh reset link and try again.') };
+  let updateError: unknown = null;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { error: 'This reset link is missing or expired. Request another one.' };
+    const { error } = await supabase.auth.updateUser({ password });
+    updateError = error;
+  } catch (cause) {
+    return { error: authError(cause, SERVICE_UNAVAILABLE_MESSAGE) };
+  }
+  if (updateError) return { error: authError(updateError, 'We could not update your password. Request a fresh reset link and try again.') };
   redirect('/challenges');
 }
 
 export async function signOutAction(): Promise<void> {
   if (isSupabaseConfigured()) {
-    const supabase = await createSupabaseServerClient();
-    await supabase.auth.signOut();
+    try {
+      const supabase = await createSupabaseServerClient();
+      await supabase.auth.signOut();
+    } catch {
+      // Redirect home even if the auth service is temporarily unreachable.
+    }
   }
   redirect('/');
 }

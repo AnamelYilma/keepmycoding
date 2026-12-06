@@ -45,7 +45,7 @@ export function CustomSelect<T extends string | number = string>({
   } = useAutoPosition({
     preferredPlacement: 'bottom',
     minHeight: 140,
-    maxHeight: 280,
+    maxHeight: 400, // fits 8 options (e.g. domain list with Other) without a hidden scroll; still shrinks to the viewport
     offset: 6,
   });
 

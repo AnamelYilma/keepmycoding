@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Check, Copy, Link as LinkIcon, Loader2, Share2, Shield, Users, X } from 'lucide-react';
+import { humanizeClientError, readJsonSafely, responseErrorMessage } from '@/lib/errors';
 
 interface InviteModalProps {
   challengeId: string;
@@ -51,20 +52,21 @@ export function InviteModal({
       body: JSON.stringify({ expiresInDays }),
     })
       .then(async (res) => {
-        const data = await res.json();
+        const data = await readJsonSafely(res);
         if (!res.ok) {
           // If public, we can gracefully fallback to public URL instead of breaking
           if (!isPublic) {
-            throw new Error(data.error || 'Could not create invite link.');
+            throw new Error(responseErrorMessage(data, res.status, 'Could not create invite link.'));
           }
         }
-        if (active && data?.invite?.token) {
-          setToken(data.invite.token);
+        const invite = data?.invite as { token?: string } | undefined;
+        if (active && invite?.token) {
+          setToken(invite.token);
         }
       })
       .catch((err) => {
         if (active && !isPublic) {
-          setError(err instanceof Error ? err.message : 'Failed to generate link');
+          setError(humanizeClientError(err, 'We could not create the invite link right now. Please try again.'));
         }
       })
       .finally(() => {

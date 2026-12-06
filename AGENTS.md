@@ -8,6 +8,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+
+
 ## KeepCoding Guidelines & Anti-AI Design Protection
 
 All agents working on this project must strictly consult and adhere to:

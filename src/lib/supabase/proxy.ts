@@ -19,9 +19,15 @@ export async function updateSupabaseSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let user = null;
+  try {
+    const {
+      data: { user: authUser },
+    } = await supabase.auth.getUser();
+    user = authUser;
+  } catch {
+    // Allow public routes to render if the auth service is paused or unreachable.
+  }
 
   const pathname = request.nextUrl.pathname;
 

@@ -3,9 +3,10 @@
 import { useMemo, useState, useEffect, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { humanizeClientError, readJsonSafely, responseErrorMessage } from '@/lib/errors';
 import { ArrowLeft, Check, Copy, Save, ChevronDown, Clock, Lock, Globe, ArrowRight } from 'lucide-react';
 import { validateRawChallenge } from '@/lib/parser/challenge-validator';
-import { generateChallengeAuthorPrompt } from '@/lib/prompts/master-prompt';
+import { generateChallengeAuthorPrompt, LEVEL_DEPTHS } from '@/lib/prompts/master-prompt';
 import AppNav from '@/components/navigation/AppNav';
 import { CustomSelect, SelectOption } from '@/components/ui/CustomSelect';
 
@@ -27,6 +28,7 @@ const CHALLENGE_TYPE_OPTIONS: SelectOption<string>[] = [
   { value: 'Build Feature', label: 'Build Feature', description: 'Implement missing contract' },
   { value: 'Refactor & Clean Code', label: 'Refactor', description: 'Clean & optimize architecture' },
   { value: 'Security Hardening', label: 'Security Hardening', description: 'Patch vulnerability' },
+  { value: 'Other', label: 'Other', description: 'Name your own type' },
 ];
 
 const LANGUAGE_OPTIONS: SelectOption<string>[] = [
@@ -37,12 +39,14 @@ const LANGUAGE_OPTIONS: SelectOption<string>[] = [
   { value: 'Rust', label: 'Rust' },
 ];
 
+// A level sets how big and how strict the challenge is, never its topic.
 const LEVEL_OPTIONS: SelectOption<number>[] = Array.from({ length: 12 }, (_, index) => {
   const lvl = index + 1;
-  const desc = lvl <= 3 ? 'Foundations & Handlers' : lvl <= 7 ? 'State & Security Invariants' : lvl <= 10 ? 'Transactions & Edge Cases' : 'Scale & Concurrency';
+  const depth = LEVEL_DEPTHS.find((d) => lvl <= d.max) ?? LEVEL_DEPTHS[LEVEL_DEPTHS.length - 1];
   return {
     value: lvl,
-    label: `Level ${lvl} (${desc})`,
+    label: `Level ${lvl} (${depth.label})`,
+    description: depth.summary,
   };
 });
 
@@ -70,6 +74,8 @@ export default function ChallengeCreatorPage() {
   const [context, setContext] = useState('');
   const [domain, setDomain] = useState('Auth, JWT & Sessions');
   const [challengeType, setChallengeType] = useState('Fix Bug');
+  const [customType, setCustomType] = useState('');
+  const effectiveType = challengeType === 'Other' ? customType.trim() : challengeType;
   const [language, setLanguage] = useState('TypeScript');
   const [level, setLevel] = useState(3);
   const [promptCopied, setPromptCopied] = useState(false);
@@ -89,8 +95,8 @@ export default function ChallengeCreatorPage() {
 
   const validation = useMemo(() => rawText.trim() ? validateRawChallenge(rawText) : null, [rawText]);
   const prompt = useMemo(
-    () => generateChallengeAuthorPrompt({ mode, language, level, domain, challengeType, context }),
-    [mode, language, level, domain, challengeType, context]
+    () => generateChallengeAuthorPrompt({ mode, language, level, domain, challengeType: effectiveType, context }),
+    [mode, language, level, domain, effectiveType, context]
   );
 
   // Auto-prefill Title, Topic & Summary from pasted valid challenge
@@ -189,12 +195,14 @@ export default function ChallengeCreatorPage() {
           visibility,
         }),
       });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Could not save this challenge.');
+      const body = await readJsonSafely(response);
+      if (!response.ok || !body) {
+        throw new Error(responseErrorMessage(body, response.status, 'Could not save this challenge.'));
+      }
       setSaved(true);
-      router.push(`/challenges/${body.id}`);
+      router.push(`/challenges/${String(body.id)}`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not save this challenge.');
+      setError(humanizeClientError(cause, 'We could not save this challenge. Please try again.'));
     } finally {
       setSaving(false);
     }
@@ -289,6 +297,16 @@ export default function ChallengeCreatorPage() {
                     options={CHALLENGE_TYPE_OPTIONS}
                     aria-label="Challenge type"
                   />
+                  {challengeType === 'Other' && (
+                    <input
+                      value={customType}
+                      onChange={(event) => setCustomType(event.target.value)}
+                      maxLength={40}
+                      aria-label="Your challenge type"
+                      placeholder="e.g. Performance tuning"
+                      className="mt-2 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-zinc-700 focus:outline-none"
+                    />
+                  )}
                 </div>
 
                 <div>
@@ -315,8 +333,9 @@ export default function ChallengeCreatorPage() {
               <div className="pt-2">
                 <button
                   type="button"
+                  disabled={!effectiveType}
                   onClick={() => void copyPrompt()}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#88BDA4] px-4 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-[#9cd1b8] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#88BDA4] px-4 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-[#9cd1b8] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"
                 >
                   {promptCopied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
                   {promptCopied ? 'Prompt copied to clipboard' : 'Copy structured prompt'}

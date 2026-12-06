@@ -86,14 +86,14 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
         <p>{description}</p>
       </div>
 
-      {state.error && (
+      {state.error?.trim() && (
         <div className="auth-feedback auth-feedback--error" role="alert">
           <AlertCircle size={16} className="auth-feedback-icon" aria-hidden="true" />
           <span>{state.error}</span>
         </div>
       )}
 
-      {state.success && (
+      {state.success?.trim() && (
         <div className="auth-feedback auth-feedback--success" role="status">
           <CheckCircle2 size={16} className="auth-feedback-icon" aria-hidden="true" />
           <span>{state.success}</span>

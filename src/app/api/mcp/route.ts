@@ -53,7 +53,7 @@ const mcpHandler = createMcpHandler(
             Object.entries(TRACK_DEFINITIONS).map(([n, t]) => `${n}: ${t.title}`).join('; ')
           ),
           level: z.number().int().min(1).max(12).describe('1 = foundational, 12 = deep production resilience'),
-          type: z.enum(CHALLENGE_TYPES),
+          type: z.string().trim().min(2).max(40).describe(`One of ${CHALLENGE_TYPES.join(', ')}, or any custom type`),
           // HTML/CSS is two languages; the validator allows exactly one editable language.
           language: z.enum(SUPPORTED_LANGUAGES.filter((lang) => lang !== 'HTML/CSS') as [string, ...string[]]),
         }),

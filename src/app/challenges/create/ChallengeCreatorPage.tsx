@@ -21,6 +21,7 @@ const DOMAIN_OPTIONS: SelectOption<string>[] = [
   { value: 'State & Async Race Conditions', label: 'State & Async Race Conditions' },
   { value: 'Distributed Systems & Workers', label: 'Distributed Systems & Workers' },
   { value: 'Data Security & Hardening', label: 'Data Security & Hardening' },
+  { value: 'Other', label: 'Other', description: 'Name your own area' },
 ];
 
 const CHALLENGE_TYPE_OPTIONS: SelectOption<string>[] = [
@@ -73,6 +74,8 @@ export default function ChallengeCreatorPage() {
   const [mode, setMode] = useState<'idea' | 'suggest'>('suggest');
   const [context, setContext] = useState('');
   const [domain, setDomain] = useState('Auth, JWT & Sessions');
+  const [customDomain, setCustomDomain] = useState('');
+  const effectiveDomain = domain === 'Other' ? customDomain.trim() : domain;
   const [challengeType, setChallengeType] = useState('Fix Bug');
   const [customType, setCustomType] = useState('');
   const effectiveType = challengeType === 'Other' ? customType.trim() : challengeType;
@@ -95,8 +98,8 @@ export default function ChallengeCreatorPage() {
 
   const validation = useMemo(() => rawText.trim() ? validateRawChallenge(rawText) : null, [rawText]);
   const prompt = useMemo(
-    () => generateChallengeAuthorPrompt({ mode, language, level, domain, challengeType: effectiveType, context }),
-    [mode, language, level, domain, effectiveType, context]
+    () => generateChallengeAuthorPrompt({ mode, language, level, domain: effectiveDomain, challengeType: effectiveType, context }),
+    [mode, language, level, effectiveDomain, effectiveType, context]
   );
 
   // Auto-prefill Title, Topic & Summary from pasted valid challenge
@@ -117,7 +120,7 @@ export default function ChallengeCreatorPage() {
         }
       }
       if (!topic) {
-        const extractedTopic = meta.topic || domain || (meta.editableLanguage && meta.type ? `${meta.editableLanguage} ${meta.type}` : '');
+        const extractedTopic = meta.topic || effectiveDomain || (meta.editableLanguage && meta.type ? `${meta.editableLanguage} ${meta.type}` : '');
         if (extractedTopic) {
           setTopic(extractedTopic.slice(0, 80));
         }
@@ -129,7 +132,7 @@ export default function ChallengeCreatorPage() {
         }
       }
     }
-  }, [validation, title, topic, summary, domain, language]);
+  }, [validation, title, topic, summary, effectiveDomain, language]);
 
   async function copyPrompt() {
     try {
@@ -177,7 +180,7 @@ export default function ChallengeCreatorPage() {
         .replace(/^[A-Z_]+:\s*/, '')
         .trim();
       const finalTitle = title.trim() || validation.challenge.metadata.title || taskFirstLine || `${validation.challenge.metadata.editableLanguage} Practice Challenge`;
-      const finalTopic = topic.trim() || validation.challenge.metadata.topic || domain || 'Web Engineering';
+      const finalTopic = topic.trim() || validation.challenge.metadata.topic || effectiveDomain || 'Web Engineering';
       const finalSummary = summary.trim() || validation.challenge.metadata.summary || `Practice ${finalTopic} in ${validation.challenge.metadata.editableLanguage}.`;
 
       const response = await fetch('/api/challenges', {
@@ -287,6 +290,16 @@ export default function ChallengeCreatorPage() {
                     options={DOMAIN_OPTIONS}
                     aria-label="Web development domain"
                   />
+                  {domain === 'Other' && (
+                    <input
+                      value={customDomain}
+                      onChange={(event) => setCustomDomain(event.target.value)}
+                      maxLength={40}
+                      aria-label="Your domain"
+                      placeholder="e.g. Payments & Billing"
+                      className="mt-2 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-zinc-700 focus:outline-none"
+                    />
+                  )}
                 </div>
 
                 <div>
@@ -333,7 +346,7 @@ export default function ChallengeCreatorPage() {
               <div className="pt-2">
                 <button
                   type="button"
-                  disabled={!effectiveType}
+                  disabled={!effectiveType || !effectiveDomain}
                   onClick={() => void copyPrompt()}
                   className="inline-flex items-center gap-2 rounded-lg bg-[#88BDA4] px-4 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-[#9cd1b8] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"
                 >

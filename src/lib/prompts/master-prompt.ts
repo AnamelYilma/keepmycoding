@@ -304,7 +304,7 @@ export interface ChallengeAuthorPromptInput {
 
 export function generateChallengeAuthorPrompt(input: ChallengeAuthorPromptInput): string {
   const context = input.context?.trim();
-  const domain = input.domain || 'Backend API & Middleware';
+  const domain = normalizeChallengeType(input.domain ?? '', 'Backend API & Middleware');
   const type = normalizeChallengeType(input.challengeType ?? '');
   const langLower = input.language.toLowerCase();
   const fileExt = langLower === 'python' ? 'py' : langLower === 'go' ? 'go' : langLower === 'rust' ? 'rs' : 'ts';
@@ -319,7 +319,8 @@ export function generateChallengeAuthorPrompt(input: ChallengeAuthorPromptInput)
     'Data Security & Hardening': 'Timing attack mitigation, input sanitization, SQL/NoSQL injection defense, constant-time comparisons, and boundary asserts.',
   };
 
-  const domainSummary = domainGuidance[domain] || domainGuidance['Backend API & Middleware'];
+  // A custom domain from "Other" has no preset guidance; describe it neutrally instead of borrowing another domain's.
+  const domainSummary = domainGuidance[domain] || `Developer-chosen area. Build a realistic production scenario in ${domain}.`;
 
   const suggestInstructions = `1. DO NOT ask the developer if they have an idea or ask vague questions.
 2. In your very first reply, immediately output one complete, production-grade practice challenge matching the exact specifications below.

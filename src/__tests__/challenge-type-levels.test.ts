@@ -23,6 +23,9 @@ function runTestSuite() {
 
   const authorPrompt = generateChallengeAuthorPrompt({ mode: 'suggest', language: 'Go', level: 4, challengeType: 'Performance tuning' });
   assert(authorPrompt.includes('Challenge Type: Performance tuning') && authorPrompt.includes('type: Performance tuning'), 'Author prompt must carry the custom type');
+  const domainPrompt = generateChallengeAuthorPrompt({ mode: 'suggest', language: 'Go', level: 4, domain: 'Payments\n& Billing', challengeType: 'Fix Bug' });
+  assert(domainPrompt.includes('Web Domain: Payments & Billing (Developer-chosen area.') && domainPrompt.includes('topic: Payments & Billing'), 'Custom domain must reach the prompt cleaned, without another domain\'s guidance');
+  assert(!domainPrompt.includes('REST endpoints, request validation'), 'Custom domain must not borrow the Backend API guidance');
   const masterPrompt = generateMasterPrompt({ track: 5, level: 7, type: 'Accessibility review', language: 'TypeScript' });
   assert(masterPrompt.includes('type: Accessibility review'), 'Master prompt must carry the custom type');
 

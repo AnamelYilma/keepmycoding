@@ -26,6 +26,7 @@ import type { Challenge } from '@/lib/types/challenge';
 import type { PublicChallengeRecord } from '@/lib/challenges/library';
 import AppNav from '@/components/navigation/AppNav';
 import { InviteModal } from '@/components/challenges/InviteModal';
+import { humanizeClientError, readJsonSafely, responseErrorMessage } from '@/lib/errors';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 type LibraryItem = {
@@ -87,15 +88,20 @@ export default function ChallengeLibraryPage() {
   useEffect(() => {
     let active = true;
     const supabase = createSupabaseBrowserClient();
-    supabase.auth.getUser().then(({ data: { user: authUser } }) => {
-      if (active && authUser) {
-        setUser({
-          id: authUser.id,
-          email: authUser.email,
-          name: (authUser.user_metadata?.full_name as string) || authUser.email?.split('@')[0] || 'KeepCoding developer',
-        });
-      }
-    });
+    supabase.auth
+      .getUser()
+      .then(({ data: { user: authUser } }) => {
+        if (active && authUser) {
+          setUser({
+            id: authUser.id,
+            email: authUser.email,
+            name: (authUser.user_metadata?.full_name as string) || authUser.email?.split('@')[0] || 'KeepCoding developer',
+          });
+        }
+      })
+      .catch(() => {
+        // Ignore transient auth check failures; /api/challenges handles public/auth state.
+      });
     return () => {
       active = false;
     };
@@ -105,20 +111,22 @@ export default function ChallengeLibraryPage() {
     let active = true;
     fetch('/api/challenges')
       .then(async (response) => {
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || 'Could not load challenges.');
+        const body = await readJsonSafely(response);
+        if (!response.ok || !body) {
+          throw new Error(responseErrorMessage(body, response.status, 'Could not load challenges.'));
+        }
         if (active) {
-          setCommunity(body.challenges ?? []);
-          setShared(body.sharedChallenges ?? []);
-          setMyAttempts(body.myAttempts ?? []);
-          setAuthorAttempts(body.authorAttempts ?? []);
+          setCommunity((body.challenges as PublicChallengeRecord[]) ?? []);
+          setShared((body.sharedChallenges as PublicChallengeRecord[]) ?? []);
+          setMyAttempts((body.myAttempts as { challenge_id: string; started_at: string; completed_at: string | null }[]) ?? []);
+          setAuthorAttempts((body.authorAttempts as AuthorAttempt[]) ?? []);
           if (body.user) {
-            setUser(body.user);
+            setUser(body.user as { id: string; email?: string; name: string });
           }
         }
       })
       .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : 'Could not load challenges.');
+        if (active) setError(humanizeClientError(cause, 'We could not load challenges right now. Please try again.'));
       })
       .finally(() => active && setLoading(false));
     return () => {
@@ -284,7 +292,7 @@ export default function ChallengeLibraryPage() {
       sessionStorage.setItem('pending_challenge_id', item.id);
       router.push(`/studio?builtin=${builtinId}`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not start challenge.');
+      setError(humanizeClientError(cause, 'We could not start this challenge. Please try again.'));
     } finally {
       setStartingId('');
     }

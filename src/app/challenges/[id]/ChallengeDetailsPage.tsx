@@ -9,6 +9,7 @@ import type { Challenge } from '@/lib/types/challenge';
 import AppNav from '@/components/navigation/AppNav';
 import { TaskSpecificationView } from '@/components/workspace/TaskGuidePane';
 import { InviteModal } from '@/components/challenges/InviteModal';
+import { humanizeClientError, readJsonSafely, responseErrorMessage } from '@/lib/errors';
 
 type ChallengeDetailsRecord = Omit<PublicChallengeRecord, 'challenge'> & { challenge: Challenge };
 
@@ -24,14 +25,18 @@ export default function ChallengeDetailsPage({ id }: { id: string }) {
     let active = true;
     fetch(`/api/challenges/${id}`)
       .then(async (response) => {
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || 'Could not load challenge.');
+        const body = await readJsonSafely(response);
+        if (!response.ok || !body) {
+          throw new Error(responseErrorMessage(body, response.status, 'Could not load challenge.'));
+        }
         if (active) {
           setChallenge(body.challenge as ChallengeDetailsRecord);
-          setAttempts(body.attempts);
+          setAttempts(body.attempts as ChallengeAttempt[] | undefined);
         }
       })
-      .catch((cause: unknown) => active && setError(cause instanceof Error ? cause.message : 'Could not load challenge.'));
+      .catch((cause: unknown) =>
+        active && setError(humanizeClientError(cause, 'We could not load this challenge. Please try again.'))
+      );
     return () => { active = false; };
   }, [id]);
 
@@ -41,15 +46,17 @@ export default function ChallengeDetailsPage({ id }: { id: string }) {
     setError('');
     try {
       const response = await fetch(`/api/challenges/${id}/attempts`, { method: 'POST' });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Sign in to try this challenge.');
+      const body = await readJsonSafely(response);
+      if (!response.ok) {
+        throw new Error(responseErrorMessage(body, response.status, 'Sign in to try this challenge.'));
+      }
       sessionStorage.setItem('active_workspace_challenge', JSON.stringify({ ...(challenge.challenge as Challenge), reference: '' }));
       sessionStorage.setItem('active_workspace_id', id);
       sessionStorage.setItem('pending_challenge', JSON.stringify({ ...(challenge.challenge as Challenge), reference: '' }));
       sessionStorage.setItem('pending_challenge_id', id);
       router.push(`/studio?id=${id}`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not start this challenge.');
+      setError(humanizeClientError(cause, 'We could not start this challenge. Please try again.'));
     } finally {
       setStarting(false);
     }

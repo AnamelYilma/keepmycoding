@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
+import { apiErrorPayload } from '@/lib/errors';
 
 // DELETE /api/agent-keys/[id] - Revoke a key. It stops working on the agent's next call.
 export async function DELETE(
@@ -25,10 +26,14 @@ export async function DELETE(
       .select('id')
       .maybeSingle();
 
-    if (error) return NextResponse.json({ error: 'Could not revoke the key.' }, { status: 500 });
+    if (error) {
+      const { body, status } = apiErrorPayload(error, 'Could not revoke the key.');
+      return NextResponse.json(body, { status });
+    }
     if (!data) return NextResponse.json({ error: 'Key not found or already revoked.' }, { status: 404 });
     return NextResponse.json({ revoked: true });
-  } catch {
-    return NextResponse.json({ error: 'Could not revoke the key.' }, { status: 500 });
+  } catch (cause) {
+    const { body, status } = apiErrorPayload(cause, 'Could not revoke the key.');
+    return NextResponse.json(body, { status });
   }
 }

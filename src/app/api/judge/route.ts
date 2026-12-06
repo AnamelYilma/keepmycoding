@@ -9,6 +9,7 @@ import { evaluateSubmissionLocally } from '@/lib/judge/local-evaluator';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
 import { normalizeSources } from '@/lib/challenges/library';
+import { apiErrorPayload } from '@/lib/errors';
 
 interface JudgeRequestBody {
   challenge: Challenge;
@@ -18,7 +19,12 @@ interface JudgeRequestBody {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as JudgeRequestBody;
+    let body: JudgeRequestBody;
+    try {
+      body = (await req.json()) as JudgeRequestBody;
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON request payload.' }, { status: 400 });
+    }
     let { challenge } = body;
     const { challengeId, userFiles } = body;
     let libraryAttempt: { id: string; userId: string; admin: ReturnType<typeof createSupabaseAdminClient>; solution: { reference_solution: string; author_explanation: string; source_urls: unknown } } | null = null;
@@ -34,19 +40,27 @@ export async function POST(req: NextRequest) {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return NextResponse.json({ error: 'Sign in to submit a community challenge.' }, { status: 401 });
 
-      const { data: record } = await supabase
+      const { data: record, error: recordError } = await supabase
         .from('challenges')
         .select('owner_id,challenge')
         .eq('id', challengeId)
         .maybeSingle();
+      if (recordError) {
+        const { body: errBody, status } = apiErrorPayload(recordError, 'Could not load challenge.', 503);
+        return NextResponse.json(errBody, { status });
+      }
       if (!record) return NextResponse.json({ error: 'Challenge not found.' }, { status: 404 });
 
-      const { data: attempt } = await supabase
+      const { data: attempt, error: attemptError } = await supabase
         .from('challenge_attempts')
         .select('challenge_id')
         .eq('challenge_id', challengeId)
         .eq('solver_id', user.id)
         .maybeSingle();
+      if (attemptError) {
+        const { body: errBody, status } = apiErrorPayload(attemptError, 'Could not verify challenge attempt.', 503);
+        return NextResponse.json(errBody, { status });
+      }
       if (!attempt) return NextResponse.json({ error: 'Start this challenge before submitting it.' }, { status: 403 });
 
       const admin = createSupabaseAdminClient();
@@ -155,11 +169,9 @@ export async function POST(req: NextRequest) {
     );
     return await completeLibraryAttempt(fallbackResult, libraryAttempt);
   } catch (err) {
-    console.error('Unexpected error in Judge route. Falling back to local evaluation.', err);
-    return NextResponse.json(
-      { error: 'Judge evaluation failed due to an unexpected internal error.' },
-      { status: 500 }
-    );
+    console.error('Unexpected error in Judge route.', err);
+    const { body, status } = apiErrorPayload(err, 'Judge evaluation failed due to an unexpected internal error.');
+    return NextResponse.json(body, { status });
   }
 }
 

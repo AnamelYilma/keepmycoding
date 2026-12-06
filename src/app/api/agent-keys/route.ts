@@ -19,6 +19,8 @@ export async function GET() {
       .from('agent_api_keys')
       .select(keyColumns)
       .eq('user_id', user.id)
+      // Active keys first, so the 50-row cap never hides one from the active count.
+      .order('revoked_at', { ascending: false, nullsFirst: true })
       .order('created_at', { ascending: false })
       .limit(50);
 

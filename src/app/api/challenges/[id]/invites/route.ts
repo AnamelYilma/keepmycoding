@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createSupabaseServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { apiErrorPayload } from '@/lib/errors';
 
 function generateInviteToken(): string {
   // 18 bytes base64url yields 24 url-safe alphanumeric characters
@@ -44,13 +45,14 @@ export async function GET(
       .order('created_at', { ascending: false });
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      const { body, status } = apiErrorPayload(error, 'Could not list invites.');
+      return NextResponse.json(body, { status });
     }
 
     return NextResponse.json({ invites: invites ?? [] });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Could not list invites';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    const { body, status } = apiErrorPayload(err, 'Could not list invites.');
+    return NextResponse.json(body, { status });
   }
 }
 
@@ -76,7 +78,12 @@ export async function POST(
       .eq('id', id)
       .maybeSingle();
 
-    if (challengeError || !challenge) {
+    if (challengeError) {
+      const { body, status } = apiErrorPayload(challengeError, 'Could not load challenge.', 503);
+      return NextResponse.json(body, { status });
+    }
+
+    if (!challenge) {
       return NextResponse.json({ error: 'Challenge not found.' }, { status: 404 });
     }
 
@@ -144,12 +151,13 @@ export async function POST(
       .single();
 
     if (insertError) {
-      return NextResponse.json({ error: insertError.message }, { status: 500 });
+      const { body, status } = apiErrorPayload(insertError, 'Could not create invite.');
+      return NextResponse.json(body, { status });
     }
 
     return NextResponse.json({ invite: newInvite, created: true }, { status: 201 });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Could not create invite';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    const { body, status } = apiErrorPayload(err, 'Could not create invite.');
+    return NextResponse.json(body, { status });
   }
 }

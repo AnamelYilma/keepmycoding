@@ -99,9 +99,10 @@ assert(!formContent.includes('Continue as guest'), 'AuthForm requires authentica
 
 // 7. Verify actions.ts resilience and open access
 const actionsContent = fs.readFileSync(path.join(projectRoot, 'src/app/auth/actions.ts'), 'utf8');
+const errorsContent = fs.readFileSync(path.join(projectRoot, 'src/lib/errors.ts'), 'utf8');
 assert(actionsContent.includes('identities.length === 0'), 'actions.ts detects Supabase anti-enumeration empty identities');
 assert(actionsContent.includes('signInWithPassword'), 'actions.ts attempts automatic session creation on sign-up');
-assert(actionsContent.includes('email_address_invalid'), 'actions.ts handles email_address_invalid code');
+assert(errorsContent.includes('email_address_invalid'), 'errors.ts handles email_address_invalid code');
 
 // 8. Verify zero secret leakage
 for (const clientFile of ['src/app/auth/AuthFrame.tsx', 'src/app/auth/AuthForm.tsx', 'src/app/auth/link-error/page.tsx']) {

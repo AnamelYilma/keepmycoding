@@ -116,6 +116,12 @@ async function runTestSuite() {
     const formatText: string = format.json?.result?.content?.[0]?.text ?? '';
     assert(formatText.includes('---METADATA---') && formatText.includes('create_challenge'), 'Format tool must return the tagged format and agent instructions');
 
+    const htmlCss = await callMcp(POST, key, 'tools/call', {
+      name: 'get_challenge_format',
+      arguments: { track: 2, level: 3, type: 'Fix Bug', language: 'HTML/CSS' },
+    });
+    assert(htmlCss.json?.error || htmlCss.json?.result?.isError, 'HTML/CSS must be refused: it fails single-language validation');
+
     rpcCalls.length = 0;
     const created = await callMcp(POST, key, 'tools/call', {
       name: 'create_challenge',

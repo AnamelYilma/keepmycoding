@@ -54,7 +54,8 @@ const mcpHandler = createMcpHandler(
           ),
           level: z.number().int().min(1).max(12).describe('1 = foundational, 12 = deep production resilience'),
           type: z.enum(CHALLENGE_TYPES),
-          language: z.enum(SUPPORTED_LANGUAGES),
+          // HTML/CSS is two languages; the validator allows exactly one editable language.
+          language: z.enum(SUPPORTED_LANGUAGES.filter((lang) => lang !== 'HTML/CSS') as [string, ...string[]]),
         }),
         annotations: { readOnlyHint: true },
       },

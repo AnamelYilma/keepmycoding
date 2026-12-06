@@ -7,6 +7,7 @@ import {
   TRACK_DEFINITIONS,
   CHALLENGE_TYPES,
   SUPPORTED_LANGUAGES,
+  LEVEL_DEPTHS,
 } from '@/lib/prompts/master-prompt';
 import { getHistory } from '@/lib/storage/history';
 
@@ -30,21 +31,20 @@ const CHALLENGE_TYPE_DESCRIPTIONS: Record<string, string> = {
   'Find Bug': 'Spot hidden logic flaws, security vulnerabilities, or bad invariants',
   'Edge Cases': 'Harden logic against extreme bounds, nulls, and exploits',
   'Explain & Analyze': 'Diagnose execution flow and system mechanics in text',
+  Other: 'Name your own challenge type',
 };
 
-const LEVEL_TIERS = [
-  { range: '1 to 3', defaultLevel: 2, label: 'Pure functions', desc: 'Input-output algorithms and pure logic' },
-  { range: '4 to 6', defaultLevel: 5, label: 'State & middleware', desc: 'Component state, caching, and middleware' },
-  { range: '7 to 9', defaultLevel: 8, label: 'Full feature', desc: 'Multi-step features and contract flows' },
-  { range: '10 to 12', defaultLevel: 11, label: 'Edge cases & security', desc: 'Concurrency, hardening, and boundary exploits' },
-] as const;
+// Tiers mirror the prompt's level depth bands: a level sets size and rigor, never the topic.
+const LEVEL_TIERS = LEVEL_DEPTHS.map((depth, index) => {
+  const min = index === 0 ? 1 : LEVEL_DEPTHS[index - 1].max + 1;
+  return { range: `${min} to ${depth.max}`, max: depth.max, defaultLevel: min, label: depth.label, desc: depth.summary };
+});
 
 function getTierForLevel(lvl: number) {
-  if (lvl <= 3) return LEVEL_TIERS[0];
-  if (lvl <= 6) return LEVEL_TIERS[1];
-  if (lvl <= 9) return LEVEL_TIERS[2];
-  return LEVEL_TIERS[3];
+  return LEVEL_TIERS.find((tier) => lvl <= tier.max) ?? LEVEL_TIERS[LEVEL_TIERS.length - 1];
 }
+
+const OTHER_TYPE = 'Other';
 
 export function MasterPromptCard({
   onGoToWorkspace,
@@ -58,7 +58,16 @@ export function MasterPromptCard({
   const [track, setTrack] = useState<number>(selectedTrack ?? 1);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [level, setLevel] = useState<number>(selectedLevel ?? 2);
-  const [type, setType] = useState<string>(selectedType ?? 'Fix Bug');
+  // The parent stores the effective type, so a value outside the preset list is a custom "Other" type.
+  const isPresetType = (value: string) => (CHALLENGE_TYPES as readonly string[]).includes(value);
+  const [type, setType] = useState<string>(
+    selectedType === undefined ? 'Fix Bug' : isPresetType(selectedType) ? selectedType : OTHER_TYPE
+  );
+  const [customType, setCustomType] = useState<string>(
+    selectedType !== undefined && !isPresetType(selectedType) ? selectedType : ''
+  );
+  const isCustomType = type === OTHER_TYPE;
+  const effectiveType = isCustomType ? customType.trim() : type;
   const [language, setLanguage] = useState<string>(selectedLanguage ?? 'TypeScript');
   const [copied, setCopied] = useState<boolean>(false);
   const [showPreview, setShowPreview] = useState<boolean>(false);
@@ -73,7 +82,13 @@ export function MasterPromptCard({
   }, [selectedLevel]);
 
   useEffect(() => {
-    if (selectedType !== undefined) setType(selectedType);
+    if (selectedType === undefined) return;
+    if ((CHALLENGE_TYPES as readonly string[]).includes(selectedType)) {
+      setType(selectedType);
+    } else {
+      setType(OTHER_TYPE);
+      setCustomType(selectedType);
+    }
   }, [selectedType]);
 
   useEffect(() => {
@@ -137,7 +152,7 @@ export function MasterPromptCard({
     const promptText = generateMasterPrompt({
       track,
       level,
-      type,
+      type: effectiveType,
       language,
       history,
     });
@@ -207,7 +222,8 @@ export function MasterPromptCard({
             <button
               onClick={handleCopyPrompt}
               type="button"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#88BDA4] hover:bg-[#9cd1b8] text-[#090A0F] font-semibold text-xs tracking-wide shadow-md shadow-[#88BDA4]/20 active:scale-[0.98] transition-all shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4] whitespace-nowrap"
+              disabled={!effectiveType}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#88BDA4] hover:bg-[#9cd1b8] text-[#090A0F] font-semibold text-xs tracking-wide shadow-md shadow-[#88BDA4]/20 active:scale-[0.98] transition-all shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4] whitespace-nowrap"
             >
               {copied ? (
                 <Check className="w-4 h-4 text-[#090A0F]" aria-hidden="true" />
@@ -402,7 +418,7 @@ export function MasterPromptCard({
                   role="listbox"
                   className="absolute left-0 right-0 top-full mt-2 rounded-xl bg-[#0e1118] border-2 border-zinc-700/80 p-1.5 shadow-2xl z-50 backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150 max-h-56 overflow-y-auto"
                 >
-                  {CHALLENGE_TYPES.map((t) => {
+                  {[...CHALLENGE_TYPES, OTHER_TYPE].map((t) => {
                     const isSelected = type === t;
                     return (
                       <button
@@ -412,7 +428,7 @@ export function MasterPromptCard({
                         aria-selected={isSelected}
                         onClick={() => {
                           setType(t);
-                          notifyChange(track, level, t, language);
+                          notifyChange(track, level, t === OTHER_TYPE ? customType.trim() : t, language);
                           setIsTypeDropdownOpen(false);
                         }}
                         className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer text-left ${
@@ -436,6 +452,25 @@ export function MasterPromptCard({
                 </div>
               )}
             </div>
+            {isCustomType && (
+              <div className="pt-1.5">
+                <label htmlFor="custom-challenge-type" className="sr-only">Your challenge type</label>
+                <input
+                  id="custom-challenge-type"
+                  value={customType}
+                  onChange={(event) => {
+                    setCustomType(event.target.value);
+                    notifyChange(track, level, event.target.value.trim(), language);
+                  }}
+                  maxLength={40}
+                  placeholder="Your challenge type, e.g. Performance tuning"
+                  className="w-full bg-[#161922] border-2 border-zinc-700/80 rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-zinc-500 focus:border-[#88BDA4] focus:outline-none"
+                />
+                {!customType.trim() && (
+                  <p className="mt-1 text-[11px] text-zinc-500">Name the type to copy the prompt.</p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Custom Language Dropdown */}
@@ -529,7 +564,7 @@ export function MasterPromptCard({
           {generateMasterPrompt({
             track,
             level,
-            type,
+            type: effectiveType,
             language,
             history: getHistory(),
           })}

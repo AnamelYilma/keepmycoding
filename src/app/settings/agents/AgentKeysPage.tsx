@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Check, Copy, Loader2, Terminal } from 'lucide-react';
 import AppNav from '@/components/navigation/AppNav';
+import { humanizeClientError, readJsonSafely, responseErrorMessage } from '@/lib/errors';
 
 interface AgentKey {
   id: string;
@@ -37,9 +38,9 @@ function setupSnippet(client: ClientId, endpoint: string): string {
 
 async function fetchKeys(): Promise<AgentKey[]> {
   const res = await fetch('/api/agent-keys', { cache: 'no-store' });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Could not load agent keys.');
-  return data.keys ?? [];
+  const data = await readJsonSafely(res);
+  if (!res.ok || !data) throw new Error(responseErrorMessage(data, res.status, 'Could not load agent keys.'));
+  return (data.keys as AgentKey[]) ?? [];
 }
 
 function formatDate(value: string | null) {
@@ -83,7 +84,7 @@ export default function AgentKeysPage({ endpoint }: { endpoint: string }) {
     () =>
       fetchKeys()
         .then(setKeys)
-        .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not load agent keys.'))
+        .catch((cause) => setError(humanizeClientError(cause, 'We could not load your agent keys. Please try again.')))
         .finally(() => setLoading(false)),
     []
   );
@@ -92,7 +93,7 @@ export default function AgentKeysPage({ endpoint }: { endpoint: string }) {
     let active = true;
     fetchKeys()
       .then((list) => active && setKeys(list))
-      .catch((cause) => active && setError(cause instanceof Error ? cause.message : 'Could not load agent keys.'))
+      .catch((cause) => active && setError(humanizeClientError(cause, 'We could not load your agent keys. Please try again.')))
       .finally(() => active && setLoading(false));
     return () => {
       active = false;
@@ -109,13 +110,13 @@ export default function AgentKeysPage({ endpoint }: { endpoint: string }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not create the key.');
-      setNewKey(data.key);
+      const data = await readJsonSafely(res);
+      if (!res.ok || !data) throw new Error(responseErrorMessage(data, res.status, 'Could not create the key.'));
+      setNewKey(String(data.key));
       setName('');
       await loadKeys();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not create the key.');
+      setError(humanizeClientError(cause, 'We could not create the key. Please try again.'));
     } finally {
       setCreating(false);
     }
@@ -127,11 +128,11 @@ export default function AgentKeysPage({ endpoint }: { endpoint: string }) {
     setRevokingId(key.id);
     try {
       const res = await fetch(`/api/agent-keys/${key.id}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not revoke the key.');
+      const data = await readJsonSafely(res);
+      if (!res.ok) throw new Error(responseErrorMessage(data, res.status, 'Could not revoke the key.'));
       await loadKeys();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not revoke the key.');
+      setError(humanizeClientError(cause, 'We could not revoke the key. Please try again.'));
     } finally {
       setRevokingId(null);
     }

@@ -79,6 +79,53 @@ export const CHALLENGE_TYPES = [
   'Explain & Analyze',
 ] as const;
 
+// Levels set how big and how strict a challenge is. Every level covers every dimension;
+// the topic comes from the track, domain and type, never from the level.
+export const LEVEL_DEPTHS = [
+  { max: 2, label: 'Starter', summary: 'small and simple, basic care in every dimension' },
+  { max: 5, label: 'Core', summary: 'a few connected steps, solid care in every dimension' },
+  { max: 8, label: 'Advanced', summary: 'several coordinated parts, strict care in every dimension' },
+  { max: 12, label: 'Expert', summary: 'large and production-grade, uncompromising care in every dimension' },
+] as const;
+
+export function describeLevel(level: number): string {
+  const depth = LEVEL_DEPTHS.find((d) => level <= d.max) ?? LEVEL_DEPTHS[LEVEL_DEPTHS.length - 1];
+  return `${depth.label}: ${depth.summary}`;
+}
+
+/** Cleans a user-typed custom challenge type so it stays one short line in the METADATA block. */
+export function normalizeChallengeType(value: string, fallback = 'Fix Bug'): string {
+  const clean = value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/-{3,}/g, '-').replace(/\s+/g, ' ').trim().slice(0, 40);
+  return clean || fallback;
+}
+
+const LEVEL_DEPTH_CURVE = `LEVEL DEPTH CURVE (STRICTLY REQUIRED):
+The level sets HOW MUCH and HOW STRICT, never WHAT KIND. At every level the challenge must exercise ALL of these dimensions together:
+building working behavior, code quality and structure, input validation and checks, security of data and inputs, and debugging and edge-case reasoning.
+The topic comes from the track, domain and challenge type above. Do not turn a level into a fixed topic such as "fundamentals" or "security".
+Beginner levels must NEVER be overwhelmed with multi-function systems. Advanced levels must NEVER have trivial 1-line fixes.
+- Levels 1 to 2 (Starter depth):
+  * Task / Function Count: EXACTLY 1 focused function or bug fix (maximum 2 small helper functions).
+  * Acceptance Test Count: 2 to 3 tests.
+  * Code Scope: 5 to 15 lines of code to write/edit.
+  * Rigor in every dimension: the obvious happy path works, clear names, one or two basic input checks, no unsafe use of input, and one simple edge case to reason about.
+  * CRITICAL BAN: NEVER ask for a 1-character or 1-line trivial fix (e.g. NEVER just change <= to >=). The solver must write a real function with defensive checks. NEVER ask for more than 2 functions at Level 1 or 2!
+- Levels 3 to 5 (Core depth):
+  * Task / Function Count: 2 to 3 functions or tasks.
+  * Acceptance Test Count: 3 to 5 tests.
+  * Code Scope: 10 to 25 lines of code. STRICT RULE: NEVER a trivial 1-line or 1-word fix.
+  * Rigor in every dimension: correct behavior across a few connected steps, small well-shaped functions, validation of every input, safe handling of untrusted data, and several edge cases including empty and boundary values.
+- Levels 6 to 8 (Advanced depth):
+  * Task / Function Count: 4 to 5 functions or tasks.
+  * Acceptance Test Count: 5 to 7 tests.
+  * Code Scope: 18 to 40 lines of code.
+  * Rigor in every dimension: coordinated parts that keep their invariants, clean error paths, strict validation with clear failure results, no exploitable gaps for the given domain, and debugging of subtle state or ordering bugs.
+- Levels 9 to 12 (Expert depth):
+  * Task / Function Count: 6 to 8 coordinated tasks or functions.
+  * Acceptance Test Count: 7 to 10+ tests.
+  * Code Scope: 25 to 50 lines of code.
+  * Rigor in every dimension: production-grade behavior under load, failure and concurrency where the domain allows it, maintainable structure, exhaustive validation, defense against abuse and hostile input, and hard-to-find bugs that need careful reasoning.`;
+
 export const SUPPORTED_LANGUAGES = [
   'TypeScript',
   'JavaScript',
@@ -94,6 +141,7 @@ export const SUPPORTED_LANGUAGES = [
  */
 export function generateMasterPrompt(options: PromptOptions): string {
   const trackInfo = TRACK_DEFINITIONS[options.track] || TRACK_DEFINITIONS[1];
+  const type = normalizeChallengeType(options.type);
   const historyText = formatHistoryForPrompt(options.history || []);
   const isGuidedLevel = options.level <= 5;
 
@@ -171,35 +219,11 @@ Do not write the challenge immediately. First ask whether the developer already 
 
 DEVELOPER REQUEST:
 - Track ${options.track}: ${trackInfo.title} (${trackInfo.summary})
-- Difficulty Level: ${options.level} (Scale: 1 = foundational, 12 = deep production resilience)
-- Challenge Type: ${options.type}
+- Difficulty Level: ${options.level} of 12 (${describeLevel(options.level)}. Higher levels are bigger, stricter and deeper in every dimension, never a different topic.)
+- Challenge Type: ${type}
 - Primary Language: ${options.language}
 
-LEVEL-BASED TASK COUNT & COGNITIVE DIFFICULTY CURVE (STRICTLY REQUIRED):
-Beginner levels must NEVER be overwhelmed with multi-function systems. Advanced levels must NEVER have trivial 1-line fixes.
-- Levels 1 to 2 (Foundations & Quick Wins):
-  * Task / Function Count: EXACTLY 1 focused function or bug fix (maximum 2 small helper functions).
-  * Acceptance Test Count: 2 to 3 tests.
-  * Code Scope: 5 to 15 lines of code to write/edit.
-  * Cognitive Focus: Single-parameter validation, return types, defensive boundary check, pure functions (e.g. validate formatted email or slug, calculate discount or boundary clamp, verify timestamp with margin).
-  * CRITICAL BAN: NEVER ask for a 1-character or 1-line trivial fix (e.g. NEVER just change <= to >=). The solver must write a real function with defensive checks. NEVER ask for a full state machine or more than 2 functions at Level 1 or 2!
-- Levels 3 to 5 (State Invariants & Handlers):
-  * Task / Function Count: 2 to 3 functions or tasks.
-  * Acceptance Test Count: 3 to 5 tests.
-  * Code Scope: 10 to 25 lines of code (writing a full function, middleware handler, or multi-step validator. STRICT RULE: NEVER a trivial 1-line or 1-word fix).
-  * Cognitive Focus: Language-appropriate handler or state invariant:
-    - TypeScript: Debounce hook, form field touched UX, or optimistic toggle.
-    - Go / Rust / Python / PHP: HTTP authorization header parser, in-memory cache, pagination bounds, or query sanitizer.
-- Levels 6 to 8 (Multi-State & Edge Case Invariants):
-  * Task / Function Count: 4 to 5 functions or tasks.
-  * Acceptance Test Count: 5 to 7 tests.
-  * Code Scope: 18 to 40 lines of code (implementing coordinated functions, transaction handling, or data transformations).
-  * Cognitive Focus: Full form validation state machine (e.g. multi-field signup form with touched, error visibility, and submit readiness), transaction commit/rollback, token refresher with clock-skew tolerance, or RBAC route guards.
-- Levels 9 to 12 (Scale, Resilience & Concurrency):
-  * Task / Function Count: 6 to 8 coordinated tasks or functions.
-  * Acceptance Test Count: 7 to 10+ tests.
-  * Code Scope: 25 to 50 lines of code (concurrency locks, rate limiting sliding windows, cryptographic validation, or fault boundaries).
-  * Cognitive Focus: Distributed queue workers, sliding-window rate limiters, multi-resource consensus, optimistic locking, idempotent message processors.
+${LEVEL_DEPTH_CURVE}
 
 LANGUAGE ECOSYSTEM ALIGNMENT (STRICTLY REQUIRED):
 - Match the problem naturally to the target language:
@@ -223,7 +247,7 @@ Do not wrap your entire answer in conversational preamble. Start directly with -
 ---METADATA---
 track: ${options.track}
 level: ${options.level}
-type: ${options.type}
+type: ${type}
 editableLanguage: ${options.language.toLowerCase()}
 editableFiles: [comma-separated path(s) developer should edit, e.g. src/auth.ts]
 
@@ -248,7 +272,7 @@ Description: [edge case behavior]
 STRICT REQUIREMENT: Must be 300 lines or fewer. NEVER duplicate entire multi-file projects here.]
 
 ${
-  options.type.toLowerCase().includes('explain') || options.type.toLowerCase().includes('find bug') || options.type === 'Predict output'
+  type.toLowerCase().includes('explain') || type.toLowerCase().includes('find bug') || type === 'Predict output'
     ? `OPTIONAL FOR TEXT-ANSWER CHALLENGES:
 ---ANSWER_FILE: answer.md---
 # Your analysis / explanation goes here:
@@ -281,7 +305,7 @@ export interface ChallengeAuthorPromptInput {
 export function generateChallengeAuthorPrompt(input: ChallengeAuthorPromptInput): string {
   const context = input.context?.trim();
   const domain = input.domain || 'Backend API & Middleware';
-  const type = input.challengeType || 'Fix Bug';
+  const type = normalizeChallengeType(input.challengeType ?? '');
   const langLower = input.language.toLowerCase();
   const fileExt = langLower === 'python' ? 'py' : langLower === 'go' ? 'go' : langLower === 'rust' ? 'rs' : 'ts';
 
@@ -313,35 +337,11 @@ Your mission is to generate a hands-on, production-grade coding challenge to bui
 
 TARGET SPECIFICATION:
 - Primary Language: ${input.language}
-- Difficulty Level: ${input.level} of 12 (1 = basic handler/logic, 6 = mid-level edge case/security, 12 = deep production resilience/scale)
+- Difficulty Level: ${input.level} of 12 (${describeLevel(input.level)}. Higher levels are bigger, stricter and deeper in every dimension, never a different topic.)
 - Web Domain: ${domain} (${domainSummary})
 - Challenge Type: ${type}
 
-LEVEL-BASED TASK COUNT & COGNITIVE DIFFICULTY CURVE (STRICTLY REQUIRED):
-Beginner levels must NEVER be overwhelmed with multi-function systems. Advanced levels must NEVER have trivial 1-line fixes.
-- Levels 1 to 2 (Foundations & Quick Wins):
-  * Task / Function Count: EXACTLY 1 focused function or bug fix (maximum 2 small helper functions).
-  * Acceptance Test Count: 2 to 3 tests.
-  * Code Scope: 5 to 15 lines of code to write/edit.
-  * Cognitive Focus: Single-parameter validation, return types, defensive boundary check, pure functions (e.g. validate formatted email or slug, calculate discount or boundary clamp, verify timestamp with margin).
-  * CRITICAL BAN: NEVER ask for a 1-character or 1-line trivial fix (e.g. NEVER just change <= to >=). The solver must write a real function with defensive checks. NEVER ask for a full state machine or more than 2 functions at Level 1 or 2!
-- Levels 3 to 5 (State Invariants & Handlers):
-  * Task / Function Count: 2 to 3 functions or tasks.
-  * Acceptance Test Count: 3 to 5 tests.
-  * Code Scope: 10 to 25 lines of code (writing a full function, middleware handler, or multi-step validator. STRICT RULE: NEVER a trivial 1-line or 1-word fix).
-  * Cognitive Focus: Language-appropriate handler or state invariant:
-    - TypeScript: Debounce hook, form field touched UX, or optimistic toggle.
-    - Go / Rust / Python / PHP: HTTP authorization header parser, in-memory cache, pagination bounds, or query sanitizer.
-- Levels 6 to 8 (Multi-State & Edge Case Invariants):
-  * Task / Function Count: 4 to 5 functions or tasks.
-  * Acceptance Test Count: 5 to 7 tests.
-  * Code Scope: 18 to 40 lines of code (implementing coordinated functions, transaction handling, or data transformations).
-  * Cognitive Focus: Full form validation state machine (e.g. multi-field signup form with touched, error visibility, and submit readiness), transaction commit/rollback, token refresher with clock-skew tolerance, or RBAC route guards.
-- Levels 9 to 12 (Scale, Resilience & Concurrency):
-  * Task / Function Count: 6 to 8 coordinated tasks or functions.
-  * Acceptance Test Count: 7 to 10+ tests.
-  * Code Scope: 25 to 50 lines of code (concurrency locks, rate limiting sliding windows, cryptographic validation, or fault boundaries).
-  * Cognitive Focus: Distributed queue workers, sliding-window rate limiters, multi-resource consensus, optimistic locking, idempotent message processors.
+${LEVEL_DEPTH_CURVE}
 
 LANGUAGE ECOSYSTEM ALIGNMENT (STRICTLY REQUIRED):
 - Match the problem naturally to the target language:

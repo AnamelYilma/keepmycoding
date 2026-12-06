@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
+import { apiErrorPayload } from '@/lib/errors';
 
 export async function POST(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (!isSupabaseConfigured()) return NextResponse.json({ error: 'Challenge storage is not configured.' }, { status: 503 });
@@ -20,11 +21,13 @@ export async function POST(_request: NextRequest, context: { params: Promise<{ i
       solver_name: fullName,
     });
     if (error && error.code !== '23505') {
-      return NextResponse.json({ error: 'Could not record this challenge attempt.' }, { status: 400 });
+      const { body, status } = apiErrorPayload(error, 'Could not record this challenge attempt.', 400);
+      return NextResponse.json(body, { status });
     }
 
     return NextResponse.json({ started: true });
-  } catch {
-    return NextResponse.json({ error: 'Could not start this challenge.' }, { status: 503 });
+  } catch (cause) {
+    const { body, status } = apiErrorPayload(cause, 'Could not start this challenge.', 503);
+    return NextResponse.json(body, { status });
   }
 }

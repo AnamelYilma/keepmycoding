@@ -11,6 +11,7 @@ import { useWorkspaceFiles } from '@/hooks/useWorkspaceFiles';
 import { saveHistoryRecord } from '@/lib/storage/history';
 import { SAMPLE_CHALLENGES } from '@/lib/sample-challenges';
 import { validateRawChallenge } from '@/lib/parser/challenge-validator';
+import { humanizeClientError, readJsonSafely, responseErrorMessage } from '@/lib/errors';
 import { Challenge, ChallengeFile, JudgeResult } from '@/lib/types/challenge';
 
 interface ActiveWorkspaceViewProps {
@@ -194,23 +195,27 @@ export default function Home() {
       });
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        const errorMsg = errorData?.error || `Judge evaluation failed with status ${response.status}`;
-        throw new Error(errorMsg);
+        const errorData = await readJsonSafely(response);
+        throw new Error(
+          responseErrorMessage(errorData, response.status, 'We could not check your solution right now. Please try again.')
+        );
       }
 
-      const result = (await response.json()) as JudgeResult;
+      const result = (await readJsonSafely(response)) as JudgeResult | null;
+      if (!result) {
+        throw new Error('We could not read the evaluation response. Please try again.');
+      }
       setJudgeResult(result);
       setShowResultModal(true);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Unknown evaluation error';
+      const msg = humanizeClientError(err, 'We ran into a problem checking your code. Please try again in a moment.');
       console.error('Judge submission error:', err);
       setJudgeResult({
         verdict: 'FAIL',
-        summary: `Submission encountered a system error: ${msg}`,
-        breakdown: '- An error occurred while evaluating the code submission.',
+        summary: msg,
+        breakdown: '- We could not complete the evaluation right now.',
         model: 'system-error',
-        advice: 'Check your network connection and server logs, then try again.',
+        advice: 'Please wait a moment and try submitting again.',
       });
       setShowResultModal(true);
     } finally {

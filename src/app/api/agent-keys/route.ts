@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
 import { generateAgentKey } from '@/lib/agent-keys';
+import { apiErrorPayload } from '@/lib/errors';
 
 const keyColumns = 'id,name,key_prefix,created_at,last_used_at,revoked_at';
 
@@ -24,10 +25,14 @@ export async function GET() {
       .order('created_at', { ascending: false })
       .limit(50);
 
-    if (error) return NextResponse.json({ error: 'Could not load agent keys.' }, { status: 500 });
+    if (error) {
+      const { body, status } = apiErrorPayload(error, 'Could not load agent keys.');
+      return NextResponse.json(body, { status });
+    }
     return NextResponse.json({ keys: data ?? [] });
-  } catch {
-    return NextResponse.json({ error: 'Could not load agent keys.' }, { status: 500 });
+  } catch (cause) {
+    const { body, status } = apiErrorPayload(cause, 'Could not load agent keys.');
+    return NextResponse.json(body, { status });
   }
 }
 
@@ -57,14 +62,19 @@ export async function POST(request: NextRequest) {
 
     if (error || !data) {
       const limitReached = error?.message?.includes('Agent key limit reached');
-      return NextResponse.json(
-        { error: limitReached ? 'You can have 5 active keys. Revoke one first.' : 'Could not create the key.' },
-        { status: limitReached ? 409 : 500 }
-      );
+      if (limitReached) {
+        return NextResponse.json(
+          { error: 'You can have 5 active keys. Revoke one first.' },
+          { status: 409 }
+        );
+      }
+      const { body: errBody, status } = apiErrorPayload(error, 'Could not create the key.');
+      return NextResponse.json(errBody, { status });
     }
 
     return NextResponse.json({ key, record: data }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
-  } catch {
-    return NextResponse.json({ error: 'Could not create the key.' }, { status: 500 });
+  } catch (cause) {
+    const { body, status } = apiErrorPayload(cause, 'Could not create the key.');
+    return NextResponse.json(body, { status });
   }
 }

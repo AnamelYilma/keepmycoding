@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
+import { apiErrorPayload } from '@/lib/errors';
 
 export async function GET(
   request: NextRequest,
@@ -22,7 +23,12 @@ export async function GET(
       .eq('id', id)
       .maybeSingle();
 
-    if (error || !data) {
+    if (error) {
+      const { body, status } = apiErrorPayload(error, 'Could not load this challenge.', 503);
+      return NextResponse.json(body, { status });
+    }
+
+    if (!data) {
       return NextResponse.json({ error: 'Challenge not found.' }, { status: 404 });
     }
 
@@ -67,7 +73,8 @@ export async function GET(
     }
 
     return NextResponse.json({ challenge: data, attempts });
-  } catch {
-    return NextResponse.json({ error: 'Could not load this challenge.' }, { status: 503 });
+  } catch (cause) {
+    const { body, status } = apiErrorPayload(cause, 'Could not load this challenge.', 503);
+    return NextResponse.json(body, { status });
   }
 }

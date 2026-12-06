@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, BookOpen, CheckCircle2, Globe, Lock, Shield, User, ArrowLeft, Loader2 } from 'lucide-react';
 import AppNav from '@/components/navigation/AppNav';
+import { humanizeClientError, readJsonSafely, responseErrorMessage } from '@/lib/errors';
 
 interface JoinPageProps {
   token: string;
@@ -53,12 +54,12 @@ export default function JoinPage({ token }: JoinPageProps) {
     let active = true;
     fetch(`/api/invites/${token}`)
       .then(async (res) => {
-        const body = await res.json();
-        if (!res.ok) throw new Error(body.error || 'Invalid invitation.');
-        if (active) setData(body);
+        const body = await readJsonSafely(res);
+        if (!res.ok || !body) throw new Error(responseErrorMessage(body, res.status, 'Invalid invitation.'));
+        if (active) setData(body as unknown as InviteData);
       })
       .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : 'Could not validate invitation.');
+        if (active) setError(humanizeClientError(err, 'We could not verify this invitation. Please try again.'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -76,15 +77,16 @@ export default function JoinPage({ token }: JoinPageProps) {
 
     try {
       const res = await fetch(`/api/invites/${token}`, { method: 'POST' });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error || 'Could not accept invitation.');
+      const body = await readJsonSafely(res);
+      if (!res.ok) throw new Error(responseErrorMessage(body, res.status, 'Could not accept invitation.'));
 
       // Fetch full challenge workspace to preload session storage so no state is lost
       const challengeRes = await fetch(`/api/challenges/${data.challenge.id}?invite=${token}`);
-      const challengeData = await challengeRes.json();
+      const challengeData = await readJsonSafely(challengeRes);
 
-      if (challengeData?.challenge?.challenge) {
-        const fullChallenge = challengeData.challenge.challenge;
+      const challengeRecord = challengeData?.challenge as { challenge?: Record<string, unknown> } | undefined;
+      if (challengeRecord?.challenge) {
+        const fullChallenge = challengeRecord.challenge;
         sessionStorage.setItem('active_workspace_challenge', JSON.stringify({ ...fullChallenge, reference: '' }));
         sessionStorage.setItem('active_workspace_id', data.challenge.id);
         sessionStorage.setItem('pending_challenge', JSON.stringify({ ...fullChallenge, reference: '' }));
@@ -101,7 +103,7 @@ export default function JoinPage({ token }: JoinPageProps) {
       // Forward directly to practice workspace
       router.push(`/studio?id=${data.challenge.id}&invite=${token}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to join challenge.');
+      setError(humanizeClientError(err, 'We could not join this challenge right now. Please try again.'));
       setJoining(false);
     }
   };
@@ -112,15 +114,16 @@ export default function JoinPage({ token }: JoinPageProps) {
     try {
       // Fetch full challenge with invite token
       const res = await fetch(`/api/challenges/${data.challenge.id}?invite=${token}`);
-      const body = await res.json();
-      if (!res.ok || !body?.challenge?.challenge) {
-        throw new Error(body.error || 'Could not load challenge workspace.');
+      const body = await readJsonSafely(res);
+      const challengeRecord = body?.challenge as { challenge?: unknown } | undefined;
+      if (!res.ok || !challengeRecord?.challenge) {
+        throw new Error(responseErrorMessage(body, res.status, 'Could not load challenge workspace.'));
       }
-      sessionStorage.setItem('active_workspace_challenge', JSON.stringify(body.challenge.challenge));
+      sessionStorage.setItem('active_workspace_challenge', JSON.stringify(challengeRecord.challenge));
       sessionStorage.setItem('active_workspace_id', data.challenge.id);
       router.push(`/studio?id=${data.challenge.id}&invite=${token}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not launch guest practice.');
+      setError(humanizeClientError(err, 'We could not open guest practice right now. Please try again.'));
       setJoining(false);
     }
   };

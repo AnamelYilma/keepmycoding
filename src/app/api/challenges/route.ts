@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
 import { prepareChallenge } from '@/lib/challenges/prepare';
+import { apiErrorPayload } from '@/lib/errors';
 
 const publicColumns = 'id,owner_id,owner_name,title,summary,topic,language,track,level,challenge_type,visibility,reason,learning_goal,created_at';
 
@@ -106,15 +107,8 @@ export async function GET() {
 
     if (queryError) {
       console.error('[API /api/challenges GET] Supabase challenges query error:', queryError);
-      return NextResponse.json({
-        challenges: [],
-        sharedChallenges,
-        myAttempts,
-        authorAttempts,
-        user: userProfile,
-        configured: true,
-        dbError: queryError.message || 'Could not load community challenges.',
-      });
+      const { body, status } = apiErrorPayload(queryError, 'Could not load community challenges.');
+      return NextResponse.json(body, { status });
     }
 
     return NextResponse.json({
@@ -127,7 +121,8 @@ export async function GET() {
     });
   } catch (cause) {
     console.error('[API /api/challenges GET] Unexpected error:', cause);
-    return NextResponse.json({ error: 'Could not load challenges.' }, { status: 503 });
+    const { body, status } = apiErrorPayload(cause, 'Could not load challenges.', 503);
+    return NextResponse.json(body, { status });
   }
 }
 
@@ -141,7 +136,18 @@ export async function POST(request: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: 'Sign in to save a challenge.' }, { status: 401 });
 
-    const prepared = prepareChallenge(await request.json());
+    let payload: Record<string, unknown>;
+    try {
+      const raw: unknown = await request.json();
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+      }
+      payload = raw as Record<string, unknown>;
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+    }
+
+    const prepared = prepareChallenge(payload);
     if (!prepared.ok) {
       return NextResponse.json({ error: prepared.error, validationErrors: prepared.validationErrors }, { status: prepared.status });
     }
@@ -170,7 +176,8 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (saveError || !saved) {
-      return NextResponse.json({ error: 'Could not store this challenge. Please retry.' }, { status: 500 });
+      const { body, status } = apiErrorPayload(saveError, 'Could not store this challenge. Please retry.');
+      return NextResponse.json(body, { status });
     }
 
     const { error: solutionError } = await supabase.from('challenge_solutions').insert({
@@ -182,11 +189,13 @@ export async function POST(request: NextRequest) {
 
     if (solutionError) {
       await supabase.from('challenges').delete().eq('id', saved.id);
-      return NextResponse.json({ error: 'Could not save the reference solution. Challenge discarded.' }, { status: 500 });
+      const { body, status } = apiErrorPayload(solutionError, 'Could not save the reference solution. Challenge discarded.');
+      return NextResponse.json(body, { status });
     }
 
     return NextResponse.json({ id: saved.id }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: 'Could not save challenge.' }, { status: 500 });
+  } catch (cause) {
+    const { body, status } = apiErrorPayload(cause, 'Could not save challenge.');
+    return NextResponse.json(body, { status });
   }
 }

@@ -52,6 +52,7 @@ function AppNavInner({ user: initialUser }: AppNavProps) {
   const isHomeActive = pathname === '/challenges' && currentTab !== 'mine';
   const isMineActive = pathname === '/challenges' && currentTab === 'mine';
   const isCreateActive = pathname === '/challenges/create';
+  const isAgentsActive = pathname === '/settings/agents';
 
   return (
     <header className="sticky top-0 z-30 w-full border-b border-zinc-800 bg-zinc-950/90 backdrop-blur-md">
@@ -111,6 +112,17 @@ function AppNavInner({ user: initialUser }: AppNavProps) {
               }`}
             >
               Create
+            </Link>
+
+            <Link
+              href="/settings/agents"
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                isAgentsActive
+                  ? 'bg-zinc-800 text-zinc-100'
+                  : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
+              }`}
+            >
+              AI agents
             </Link>
           </nav>
         </div>
@@ -179,6 +191,12 @@ function AppNavInner({ user: initialUser }: AppNavProps) {
           className={`px-2 py-1 ${isCreateActive ? 'text-zinc-100 font-semibold' : 'text-zinc-400'}`}
         >
           Create
+        </Link>
+        <Link
+          href="/settings/agents"
+          className={`px-2 py-1 ${isAgentsActive ? 'text-zinc-100 font-semibold' : 'text-zinc-400'}`}
+        >
+          AI agents
         </Link>
       </div>
     </header>

@@ -42,11 +42,12 @@ export async function updateSupabaseSession(request: NextRequest) {
     return redirectResponse;
   }
 
-  // 2. Unauthenticated visitors cannot view challenges, studio, or prompt wizard (redirect to /login?next=...)
+  // 2. Unauthenticated visitors cannot view challenges, studio, prompt wizard, or settings (redirect to /login?next=...)
   const isProtectedPage =
     pathname.startsWith('/challenges') ||
     pathname.startsWith('/studio') ||
-    pathname.startsWith('/prompt');
+    pathname.startsWith('/prompt') ||
+    pathname.startsWith('/settings');
 
   if (!user && isProtectedPage) {
     const redirectUrl = request.nextUrl.clone();

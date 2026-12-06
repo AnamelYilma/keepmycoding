@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
+import { apiErrorPayload } from '@/lib/errors';
 
 // GET /api/invites/[token] - Validate token and fetch challenge preview
 export async function GET(
@@ -21,7 +22,12 @@ export async function GET(
       .eq('token', token)
       .maybeSingle();
 
-    if (inviteError || !invite) {
+    if (inviteError) {
+      const { body, status } = apiErrorPayload(inviteError, 'Could not validate invitation.', 503);
+      return NextResponse.json(body, { status });
+    }
+
+    if (!invite) {
       return NextResponse.json({ error: 'Invalid or unknown invitation link.' }, { status: 404 });
     }
 
@@ -44,7 +50,12 @@ export async function GET(
       .eq('id', invite.challenge_id)
       .maybeSingle();
 
-    if (challengeError || !challenge) {
+    if (challengeError) {
+      const { body, status } = apiErrorPayload(challengeError, 'Could not load challenge.', 503);
+      return NextResponse.json(body, { status });
+    }
+
+    if (!challenge) {
       return NextResponse.json({ error: 'The challenge associated with this invite no longer exists.' }, { status: 404 });
     }
 
@@ -79,8 +90,8 @@ export async function GET(
       user: user ? { id: user.id, isOwner, isMember } : null,
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Could not validate invitation';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    const { body, status } = apiErrorPayload(err, 'Could not validate invitation.');
+    return NextResponse.json(body, { status });
   }
 }
 
@@ -109,7 +120,8 @@ export async function POST(
     });
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      const { body, status } = apiErrorPayload(error, 'Could not accept invitation.');
+      return NextResponse.json(body, { status });
     }
 
     if (!result?.success) {
@@ -122,7 +134,7 @@ export async function POST(
       status: result.status,
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Could not accept invitation';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    const { body, status } = apiErrorPayload(err, 'Could not accept invitation.');
+    return NextResponse.json(body, { status });
   }
 }

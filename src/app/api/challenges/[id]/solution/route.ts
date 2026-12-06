@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
 import type { ChallengeLearning } from '@/lib/challenges/library';
+import { apiErrorPayload } from '@/lib/errors';
 
 export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (!isSupabaseConfigured()) return NextResponse.json({ error: 'Challenge storage is not configured.' }, { status: 503 });
@@ -38,7 +39,11 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
       .select('reference_solution,author_explanation,source_urls')
       .eq('challenge_id', id)
       .maybeSingle();
-    if (error || !solution) return NextResponse.json({ error: 'Could not load the solution.' }, { status: 503 });
+    if (error) {
+      const { body, status } = apiErrorPayload(error, 'Could not load the solution.', 503);
+      return NextResponse.json(body, { status });
+    }
+    if (!solution) return NextResponse.json({ error: 'Solution not found.' }, { status: 404 });
 
     const learning: ChallengeLearning = {
       explanation: solution.author_explanation,
@@ -46,7 +51,8 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
       referenceSolution: solution.reference_solution,
     };
     return NextResponse.json({ learning });
-  } catch {
-    return NextResponse.json({ error: 'Could not load the solution.' }, { status: 503 });
+  } catch (cause) {
+    const { body, status } = apiErrorPayload(cause, 'Could not load the solution.', 503);
+    return NextResponse.json(body, { status });
   }
 }

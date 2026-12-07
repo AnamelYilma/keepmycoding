@@ -88,7 +88,7 @@ export default function Home() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    // 1. Try reading from active session storage (DO NOT delete immediately on mount to survive StrictMode and reload)
+    // 1. Try reading from active session storage only when it matches the requested URL target
     const stored =
       sessionStorage.getItem('active_workspace_challenge') ||
       sessionStorage.getItem('pending_challenge');
@@ -96,8 +96,10 @@ export default function Home() {
       sessionStorage.getItem('active_workspace_id') ||
       sessionStorage.getItem('pending_challenge_id') ||
       challengeIdParam;
+    const requestedId = challengeIdParam || (builtinParam ? `builtin:${builtinParam}` : null);
+    const shouldUseStored = Boolean(stored) && (requestedId ? storedId === requestedId : !trackParam);
 
-    if (stored) {
+    if (shouldUseStored && stored) {
       try {
         const parsed = JSON.parse(stored) as Challenge;
         if (parsed && parsed.files && parsed.files.length > 0) {

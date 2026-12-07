@@ -1,5 +1,22 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { safeDestination } from '@/lib/utils';
+
+function buildRedirectWithCookies(
+  request: NextRequest,
+  pathname: string,
+  search: string,
+  sourceResponse: NextResponse
+) {
+  const redirectUrl = request.nextUrl.clone();
+  redirectUrl.pathname = pathname;
+  redirectUrl.search = search;
+  const redirectResponse = NextResponse.redirect(redirectUrl);
+  sourceResponse.cookies.getAll().forEach((cookie) => {
+    redirectResponse.cookies.set(cookie);
+  });
+  return redirectResponse;
+}
 
 export async function updateSupabaseSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -31,21 +48,18 @@ export async function updateSupabaseSession(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
 
-  // 1. Authenticated users cannot view login, signup, or forgot-password (redirect to /challenges)
+  // 1. Authenticated users cannot view login, signup, or forgot-password (redirect to next or /challenges)
   const isAuthPage =
     pathname === '/login' ||
     pathname === '/signup' ||
     pathname === '/forgot-password';
 
-  if (user && isAuthPage) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = '/challenges';
-    redirectUrl.search = '';
-    const redirectResponse = NextResponse.redirect(redirectUrl);
-    response.cookies.getAll().forEach((cookie) => {
-      redirectResponse.cookies.set(cookie.name, cookie.value);
-    });
-    return redirectResponse;
+  if (user && (isAuthPage || pathname === '/')) {
+    const target = isAuthPage
+      ? safeDestination(request.nextUrl.searchParams.get('next'))
+      : '/challenges';
+    const targetUrl = new URL(target, 'http://localhost');
+    return buildRedirectWithCookies(request, targetUrl.pathname, targetUrl.search, response);
   }
 
   // 2. Unauthenticated visitors cannot view challenges, studio, prompt wizard, or settings (redirect to /login?next=...)
@@ -56,15 +70,8 @@ export async function updateSupabaseSession(request: NextRequest) {
     pathname.startsWith('/settings');
 
   if (!user && isProtectedPage) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = '/login';
     const nextPath = `${pathname}${request.nextUrl.search}`;
-    redirectUrl.search = `?next=${encodeURIComponent(nextPath)}`;
-    const redirectResponse = NextResponse.redirect(redirectUrl);
-    response.cookies.getAll().forEach((cookie) => {
-      redirectResponse.cookies.set(cookie.name, cookie.value);
-    });
-    return redirectResponse;
+    return buildRedirectWithCookies(request, '/login', `?next=${encodeURIComponent(nextPath)}`, response);
   }
 
   return response;

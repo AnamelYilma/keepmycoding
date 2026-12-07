@@ -29,50 +29,57 @@ export async function POST(req: NextRequest) {
     const { challengeId, userFiles } = body;
     let libraryAttempt: { id: string; userId: string; admin: ReturnType<typeof createSupabaseAdminClient>; solution: { reference_solution: string; author_explanation: string; source_urls: unknown } } | null = null;
 
-    if (challengeId) {
-      if (!isSupabaseConfigured()) {
-        return NextResponse.json({ error: 'Challenge storage is not configured.' }, { status: 503 });
-      }
-      if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-        return NextResponse.json({ error: 'Challenge library judging is not configured.' }, { status: 503 });
-      }
+    if (isSupabaseConfigured()) {
       const supabase = await createSupabaseServerClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: 'Sign in to submit a community challenge.' }, { status: 401 });
-
-      const { data: record, error: recordError } = await supabase
-        .from('challenges')
-        .select('owner_id,challenge')
-        .eq('id', challengeId)
-        .maybeSingle();
-      if (recordError) {
-        const { body: errBody, status } = apiErrorPayload(recordError, 'Could not load challenge.', 503);
-        return NextResponse.json(errBody, { status });
+      if (!user) {
+        return NextResponse.json(
+          { error: challengeId ? 'Sign in to submit a community challenge.' : 'Sign in to evaluate your code.' },
+          { status: 401 }
+        );
       }
-      if (!record) return NextResponse.json({ error: 'Challenge not found.' }, { status: 404 });
 
-      const { data: attempt, error: attemptError } = await supabase
-        .from('challenge_attempts')
-        .select('challenge_id')
-        .eq('challenge_id', challengeId)
-        .eq('solver_id', user.id)
-        .maybeSingle();
-      if (attemptError) {
-        const { body: errBody, status } = apiErrorPayload(attemptError, 'Could not verify challenge attempt.', 503);
-        return NextResponse.json(errBody, { status });
+      if (challengeId) {
+        if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+          return NextResponse.json({ error: 'Challenge library judging is not configured.' }, { status: 503 });
+        }
+
+        const { data: record, error: recordError } = await supabase
+          .from('challenges')
+          .select('owner_id,challenge')
+          .eq('id', challengeId)
+          .maybeSingle();
+        if (recordError) {
+          const { body: errBody, status } = apiErrorPayload(recordError, 'Could not load challenge.', 503);
+          return NextResponse.json(errBody, { status });
+        }
+        if (!record) return NextResponse.json({ error: 'Challenge not found.' }, { status: 404 });
+
+        const { data: attempt, error: attemptError } = await supabase
+          .from('challenge_attempts')
+          .select('challenge_id')
+          .eq('challenge_id', challengeId)
+          .eq('solver_id', user.id)
+          .maybeSingle();
+        if (attemptError) {
+          const { body: errBody, status } = apiErrorPayload(attemptError, 'Could not verify challenge attempt.', 503);
+          return NextResponse.json(errBody, { status });
+        }
+        if (!attempt) return NextResponse.json({ error: 'Start this challenge before submitting it.' }, { status: 403 });
+
+        const admin = createSupabaseAdminClient();
+        const { data: solution, error: solutionError } = await admin
+          .from('challenge_solutions')
+          .select('reference_solution,author_explanation,source_urls')
+          .eq('challenge_id', challengeId)
+          .maybeSingle();
+        if (solutionError || !solution) return NextResponse.json({ error: 'Challenge solution is unavailable.' }, { status: 503 });
+
+        challenge = { ...(record.challenge as Omit<Challenge, 'reference'>), reference: solution.reference_solution };
+        libraryAttempt = { id: challengeId, userId: user.id, admin, solution };
       }
-      if (!attempt) return NextResponse.json({ error: 'Start this challenge before submitting it.' }, { status: 403 });
-
-      const admin = createSupabaseAdminClient();
-      const { data: solution, error: solutionError } = await admin
-        .from('challenge_solutions')
-        .select('reference_solution,author_explanation,source_urls')
-        .eq('challenge_id', challengeId)
-        .maybeSingle();
-      if (solutionError || !solution) return NextResponse.json({ error: 'Challenge solution is unavailable.' }, { status: 503 });
-
-      challenge = { ...(record.challenge as Omit<Challenge, 'reference'>), reference: solution.reference_solution };
-      libraryAttempt = { id: challengeId, userId: user.id, admin, solution };
+    } else if (challengeId) {
+      return NextResponse.json({ error: 'Challenge storage is not configured.' }, { status: 503 });
     }
 
     if (!challenge || !userFiles || !Array.isArray(userFiles)) {
@@ -111,6 +118,12 @@ export async function POST(req: NextRequest) {
       !apiKey?.includes('dummy_');
 
     if (!isRealApiKey || !apiKey) {
+      if (libraryAttempt) {
+        return NextResponse.json(
+          { error: 'The AI judge is temporarily unavailable right now. Please try again shortly.' },
+          { status: 503 }
+        );
+      }
       // Smart Local Evaluator (Mock Fallback for offline/testing when no key is configured)
       const mockResult = evaluateSubmissionLocally(
         challenge,
@@ -135,6 +148,7 @@ export async function POST(req: NextRequest) {
             'Content-Type': 'application/json',
             'x-goog-api-key': apiKey,
           },
+          signal: AbortSignal.timeout(25_000),
           body: JSON.stringify({
             contents: [
               {
@@ -160,7 +174,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // If external AI calls could not be completed, directly fallback to deterministic evaluator
+    if (libraryAttempt) {
+      return NextResponse.json(
+        { error: 'The AI judge is temporarily unavailable right now. Please try again shortly.' },
+        { status: 503 }
+      );
+    }
+
+    // If external AI calls could not be completed for non-library practice, fallback to deterministic evaluator
     console.warn('External AI evaluation unavailable. Activating deterministic local evaluator.');
     const fallbackResult = evaluateSubmissionLocally(
       challenge,
@@ -179,7 +200,12 @@ async function completeLibraryAttempt(
   result: JudgeResult,
   attempt: { id: string; userId: string; admin: ReturnType<typeof createSupabaseAdminClient>; solution: { reference_solution: string; author_explanation: string; source_urls: unknown } } | null
 ) {
-  if (!attempt || result.verdict !== 'PASS') return NextResponse.json(result);
+  if (!attempt) return NextResponse.json(result);
+  if (result.verdict !== 'PASS') {
+    const safeResult = { ...result };
+    delete (safeResult as Partial<JudgeResult>).fix;
+    return NextResponse.json(safeResult);
+  }
 
   const { error } = await attempt.admin
     .from('challenge_attempts')
@@ -197,11 +223,4 @@ async function completeLibraryAttempt(
       sources,
     },
   });
-}
-
-/**
- * Deterministic local evaluator wrapper.
- */
-function evaluateLocally(challenge: Challenge, userFiles: ChallengeFile[]): JudgeResult {
-  return evaluateSubmissionLocally(challenge, userFiles);
 }

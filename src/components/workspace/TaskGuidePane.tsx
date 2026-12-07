@@ -323,12 +323,12 @@ export function TaskSpecificationView({ task, challengeType }: { task: string; c
   return (
     <div className="space-y-3.5 overflow-x-hidden min-w-0">
       {/* Top Action Header Badge */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#151926] border border-[#88BDA4]/35 shadow-sm min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 px-3.5 py-2.5 rounded-xl bg-[#151926] border border-[#88BDA4]/35 shadow-sm min-w-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="font-mono text-[11px] font-semibold text-zinc-400 uppercase tracking-wider shrink-0">
             Action:
           </span>
-          <span className="px-2.5 py-0.5 rounded-full bg-[#88BDA4]/15 border border-[#88BDA4]/40 text-[#88BDA4] font-mono text-xs font-bold tracking-wider uppercase shadow-sm truncate">
+          <span className="px-2.5 py-0.5 rounded-full bg-[#88BDA4]/15 border border-[#88BDA4]/40 text-[#88BDA4] font-mono text-xs font-bold tracking-wider uppercase shadow-sm truncate min-w-[4rem]">
             {actionWord}
           </span>
         </div>
@@ -457,14 +457,14 @@ export function TaskGuidePane({ task, tests, language, challengeType }: TaskGuid
   return (
     <div className="flex flex-col h-full bg-[#10131d] border border-white/12 rounded-xl overflow-hidden text-xs shadow-lg min-w-0">
       {/* Top Segmented Pill Tabs */}
-      <div className="border-b border-white/12 bg-[#090A0F] px-3.5 py-2.5 flex items-center justify-between">
+      <div className="border-b border-white/12 bg-[#090A0F] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#181d2a] border border-white/12" role="tablist" aria-label="Task guide view">
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'task'}
             onClick={() => setActiveTab('task')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4] ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4] ${
               activeTab === 'task'
                 ? 'bg-[#88BDA4] text-[#090A0F] shadow-sm'
                 : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
@@ -478,7 +478,7 @@ export function TaskGuidePane({ task, tests, language, challengeType }: TaskGuid
             role="tab"
             aria-selected={activeTab === 'cheatsheet'}
             onClick={() => setActiveTab('cheatsheet')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4] ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4] ${
               activeTab === 'cheatsheet'
                 ? 'bg-[#88BDA4] text-[#090A0F] shadow-sm'
                 : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'

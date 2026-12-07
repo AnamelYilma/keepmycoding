@@ -70,6 +70,10 @@ export async function POST(
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
 
+    if (!user) {
+      return NextResponse.json({ error: 'Sign in to generate invite links.' }, { status: 401 });
+    }
+
     // Fetch challenge to verify permissions
     const adminSupabase = createSupabaseAdminClient();
     const { data: challenge, error: challengeError } = await adminSupabase
@@ -88,19 +92,18 @@ export async function POST(
     }
 
     const isPublic = challenge.visibility === 'public';
-    const isOwner = Boolean(user && challenge.owner_id === user.id);
+    const isOwner = challenge.owner_id === user.id;
 
     // Private and temporary challenges require the challenge author
     if (!isPublic && !isOwner) {
-      if (!user) {
-        return NextResponse.json({ error: 'Sign in to generate invite links.' }, { status: 401 });
-      }
       return NextResponse.json({ error: 'Only the challenge author can generate invite links for private challenges.' }, { status: 403 });
     }
 
     const body = await request.json().catch(() => ({}));
-    const expiresInDays = Number(body.expiresInDays) || 0;
-    const maxUses = body.maxUses ? Math.max(1, Number(body.maxUses)) : null;
+    const rawDays = Number(body.expiresInDays);
+    const expiresInDays = Number.isFinite(rawDays) && rawDays > 0 ? Math.min(365, Math.floor(rawDays)) : 0;
+    const rawMaxUses = Number(body.maxUses);
+    const maxUses = body.maxUses && Number.isFinite(rawMaxUses) ? Math.max(1, Math.floor(rawMaxUses)) : null;
     const recipientEmail = typeof body.recipientEmail === 'string' && body.recipientEmail.trim()
       ? body.recipientEmail.trim().toLowerCase()
       : null;
@@ -112,7 +115,7 @@ export async function POST(
       expiresAt = expDate.toISOString();
     }
 
-    const creatorId = user ? user.id : challenge.owner_id;
+    const creatorId = user.id;
 
     // Check if an identical active link already exists
     if (!recipientEmail && !maxUses && !expiresInDays) {

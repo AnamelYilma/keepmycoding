@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     title: 'About KeepCoding | Preserving Developer Intuition in the Age of AI',
     description:
       'Why we built KeepCoding: when AI writes all our code, how do we keep our engineering intuition sharp?',
-    url: 'https://keepmycoding.ethiodeploy.app/about',
+    url: 'https://keepmecoding.ethiodeploy.app/about',
     type: 'article',
   },
 };

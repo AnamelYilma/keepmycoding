@@ -59,7 +59,11 @@ type AuthorAttempt = {
 const inputClass =
   'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus-visible:ring-1 focus-visible:ring-zinc-400';
 
-export default function ChallengeLibraryPage() {
+export default function ChallengeLibraryPage({
+  initialUser = null,
+}: {
+  initialUser?: { id: string; email?: string; name: string } | null;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
@@ -72,7 +76,7 @@ export default function ChallengeLibraryPage() {
     { challenge_id: string; started_at: string; completed_at: string | null }[]
   >([]);
   const [authorAttempts, setAuthorAttempts] = useState<AuthorAttempt[]>([]);
-  const [user, setUser] = useState<{ id: string; email?: string; name: string } | null>(null);
+  const [user, setUser] = useState<{ id: string; email?: string; name: string } | null>(initialUser);
   const [inviteTarget, setInviteTarget] = useState<{ id: string; title: string; visibility: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

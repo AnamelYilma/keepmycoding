@@ -108,7 +108,7 @@ export function HistoryDrawer({ isOpen, onClose, onHistoryChange }: HistoryDrawe
             </div>
             <div className="space-y-0.5">
               <span className="text-[10px] text-zinc-400 uppercase tracking-wider block font-mono">Tracks</span>
-              <span className="text-sm font-semibold font-mono text-zinc-100">{uniqueTracks.length} / 4</span>
+              <span className="text-sm font-semibold font-mono text-zinc-100">{uniqueTracks.length} / 10</span>
             </div>
           </div>
         )}

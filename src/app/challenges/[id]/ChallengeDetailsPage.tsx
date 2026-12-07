@@ -194,7 +194,10 @@ export default function ChallengeDetailsPage({ id }: { id: string }) {
                 </button>
                 {error && (
                   <p className="mt-3 text-xs text-rose-300" role="alert">
-                    {error} <Link href="/login" className="underline">Sign in</Link>
+                    {error}{' '}
+                    {error.toLowerCase().includes('sign in') && (
+                      <Link href={`/login?next=${encodeURIComponent(`/challenges/${id}`)}`} className="underline">Sign in</Link>
+                    )}
                   </p>
                 )}
               </section>

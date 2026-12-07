@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import AgentKeysPage from './AgentKeysPage';
-import { createSupabaseServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
+import { getServerUser, isSupabaseConfigured } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
   title: 'AI agents | KeepCoding',
@@ -11,18 +11,8 @@ export const metadata: Metadata = {
 
 async function AgentKeysContent() {
   if (isSupabaseConfigured()) {
-    let signedIn = false;
-    try {
-      const supabase = await createSupabaseServerClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      signedIn = Boolean(user);
-    } catch {
-      // ignore
-    }
-
-    if (!signedIn) {
+    const currentUser = await getServerUser();
+    if (!currentUser) {
       redirect('/login?next=/settings/agents');
     }
   }

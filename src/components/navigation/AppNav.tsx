@@ -15,33 +15,48 @@ function AppNavInner({ user: initialUser }: AppNavProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const [currentUser, setCurrentUser] = useState(initialUser ?? null);
+  const [clientUser, setClientUser] = useState<AppNavProps['user']>(undefined);
+  const [signedOutUserId, setSignedOutUserId] = useState<string | null>(null);
   const currentTab = searchParams.get('tab');
+
+  const candidateUser = initialUser !== undefined ? initialUser : (clientUser ?? null);
+  const authResolved = initialUser !== undefined || clientUser !== undefined || signedOutUserId !== null;
+  const currentUser = candidateUser && signedOutUserId === candidateUser.id ? null : candidateUser;
 
   useEffect(() => {
     if (initialUser !== undefined) {
-      setCurrentUser(initialUser);
       return;
     }
+    let active = true;
     const supabase = createSupabaseBrowserClient();
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) {
-        setCurrentUser({
-          id: user.id,
-          email: user.email,
-          name: (user.user_metadata?.full_name as string) || user.email?.split('@')[0] || 'KeepCoding developer',
-        });
-      } else {
-        setCurrentUser(null);
-      }
-    });
+    supabase.auth
+      .getUser()
+      .then(({ data: { user } }) => {
+        if (!active) return;
+        if (user) {
+          setClientUser({
+            id: user.id,
+            email: user.email,
+            name: (user.user_metadata?.full_name as string) || user.email?.split('@')[0] || 'KeepCoding developer',
+          });
+        } else {
+          setClientUser(null);
+        }
+      })
+      .catch(() => {
+        if (active) setClientUser(null);
+      });
+    return () => {
+      active = false;
+    };
   }, [initialUser]);
 
   async function handleSignOut() {
     try {
       const supabase = createSupabaseBrowserClient();
       await supabase.auth.signOut();
-      setCurrentUser(null);
+      if (currentUser) setSignedOutUserId(currentUser.id);
+      setClientUser(null);
       router.push('/');
       router.refresh();
     } catch {
@@ -153,7 +168,7 @@ function AppNavInner({ user: initialUser }: AppNavProps) {
                 <LogOut size={14} aria-hidden="true" />
               </button>
             </div>
-          ) : (
+          ) : authResolved ? (
             <div className="flex items-center gap-2">
               <Link
                 href="/login"
@@ -168,7 +183,7 @@ function AppNavInner({ user: initialUser }: AppNavProps) {
                 Sign up
               </Link>
             </div>
-          )}
+          ) : null}
         </div>
       </div>
 

@@ -1,25 +1,97 @@
 'use client';
 
-import { useMemo, useRef, useEffect } from 'react';
-import CodeMirror, { ReactCodeMirrorRef, EditorView } from '@uiw/react-codemirror';
+import { useCallback, useMemo, useRef, useEffect, useState } from 'react';
+import CodeMirror, { ReactCodeMirrorRef, EditorView, type BasicSetupOptions } from '@uiw/react-codemirror';
+import type { Extension } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
 import { go } from '@codemirror/lang-go';
+import { rust } from '@codemirror/lang-rust';
+import { php } from '@codemirror/lang-php';
 import { html } from '@codemirror/lang-html';
 import { css } from '@codemirror/lang-css';
 import { Lock, FileCode, Check } from 'lucide-react';
 import { ChallengeFile } from '@/lib/types/challenge';
+import { languageForPath, isScriptLanguage, type EditorLanguage } from '@/lib/editor/languages';
+import { guideBase } from '@/lib/editor/tooltip';
+import { goGuidance } from '@/lib/editor/go';
+import { rustGuidance } from '@/lib/editor/rust';
+import { phpGuidance } from '@/lib/editor/php';
+import { pythonGuidance } from '@/lib/editor/python';
 
 interface CodeEditorProps {
   file: ChallengeFile;
+  /** All challenge files, so TS/JS imports between them resolve. */
+  files?: ChallengeFile[];
   onChange: (newContent: string) => void;
   isDirty: boolean;
   targetLine?: number | null;
 }
 
-export function CodeEditor({ file, onChange, isDirty, targetLine }: CodeEditorProps) {
+// Module-level so @uiw/react-codemirror does not reconfigure the editor on every render.
+const SETUP_BASE: BasicSetupOptions = {
+  lineNumbers: true,
+  highlightActiveLineGutter: true,
+  highlightSpecialChars: true,
+  history: true,
+  foldGutter: true,
+  drawSelection: true,
+  dropCursor: true,
+  allowMultipleSelections: true,
+  indentOnInput: true,
+  syntaxHighlighting: true,
+  bracketMatching: true,
+  closeBrackets: true,
+  rectangularSelection: true,
+  crosshairCursor: true,
+  highlightActiveLine: true,
+  highlightSelectionMatches: true,
+  closeBracketsKeymap: true,
+  defaultKeymap: true,
+  searchKeymap: true,
+  historyKeymap: true,
+  foldKeymap: true,
+  completionKeymap: true,
+  lintKeymap: true,
+};
+const SETUP_EDITABLE: BasicSetupOptions = { ...SETUP_BASE, autocompletion: true };
+// Read-only files keep highlighting and hover but get no completion.
+const SETUP_READONLY: BasicSetupOptions = { ...SETUP_BASE, autocompletion: false };
+
+function languageSupport(lang: EditorLanguage | null, editable: boolean): Extension[] {
+  switch (lang) {
+    case 'ts':
+      return [javascript({ typescript: true })];
+    case 'tsx':
+      return [javascript({ typescript: true, jsx: true })];
+    case 'js':
+      return [javascript()];
+    case 'jsx':
+      return [javascript({ jsx: true })];
+    case 'python':
+      return [python(), pythonGuidance(editable)];
+    case 'go':
+      return [go(), goGuidance(editable)];
+    case 'rust':
+      return [rust(), rustGuidance(editable)];
+    case 'php':
+      return [php(), phpGuidance(editable)];
+    case 'html':
+      return [html()];
+    case 'css':
+      return [css()];
+    default:
+      return [];
+  }
+}
+
+export function CodeEditor({ file, files, onChange, isDirty, targetLine }: CodeEditorProps) {
   const editorRef = useRef<ReactCodeMirrorRef>(null);
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
 
   // Jump and scroll to line when targetLine changes
   useEffect(() => {
@@ -37,37 +109,52 @@ export function CodeEditor({ file, onChange, isDirty, targetLine }: CodeEditorPr
     });
     view.focus();
   }, [targetLine]);
-  const languageExtension = useMemo(() => {
-    const ext = file.path.split('.').pop()?.toLowerCase();
-    switch (ext) {
-      case 'ts':
-        return javascript({ typescript: true });
-      case 'tsx':
-        return javascript({ typescript: true, jsx: true });
-      case 'js':
-      case 'mjs':
-      case 'cjs':
-        return javascript();
-      case 'jsx':
-        return javascript({ jsx: true });
-      case 'py':
-        return python();
-      case 'go':
-        return go();
-      case 'html':
-      case 'htm':
-        return html();
-      case 'css':
-      case 'scss':
-        return css();
-      default:
-        return undefined;
-    }
-  }, [file.path]);
+
+  const lang = languageForPath(file.path);
+  const isScript = isScriptLanguage(lang);
+
+  // TypeScript worker extensions load lazily, only once a TS/JS file is open.
+  const [tsGuide, setTsGuide] = useState<{ path: string; ext: Extension } | null>(null);
+  useEffect(() => {
+    if (!isScript) return;
+    let active = true;
+    import('@/lib/editor/typescript').then(async ({ getTsWorker, typescriptGuidance }) => {
+      const worker = await getTsWorker();
+      if (active) setTsGuide({ path: file.path, ext: typescriptGuidance(worker, file.path, file.isEditable) });
+    }).catch((err) => console.warn('TypeScript guidance unavailable', err));
+    return () => {
+      active = false;
+    };
+  }, [isScript, file.path, file.isEditable]);
+
+  // Mirror the other script files into the worker so imports between challenge files resolve.
+  const syncedRef = useRef(new Map<string, string>());
+  useEffect(() => {
+    if (!tsGuide || !files) return;
+    import('@/lib/editor/typescript').then(async ({ getTsWorker, vfsPath }) => {
+      const worker = await getTsWorker();
+      for (const f of files) {
+        if (f.path === file.path || !isScriptLanguage(languageForPath(f.path))) continue;
+        if (syncedRef.current.get(f.path) === f.content) continue;
+        syncedRef.current.set(f.path, f.content);
+        worker.updateFile({ path: vfsPath(f.path), code: f.content });
+      }
+    });
+  }, [tsGuide, files, file.path]);
 
   const extensions = useMemo(() => {
-    return languageExtension ? [languageExtension] : [];
-  }, [languageExtension]);
+    const ts = tsGuide && tsGuide.path === file.path ? tsGuide.ext : [];
+    return [guideBase(), languageSupport(lang, file.isEditable), ts];
+  }, [lang, file.isEditable, file.path, tsGuide]);
+
+  // Stable identity: a new onChange makes @uiw/react-codemirror reconfigure the whole editor.
+  const editable = file.isEditable;
+  const handleChange = useCallback(
+    (val: string) => {
+      if (editable) onChangeRef.current(val);
+    },
+    [editable]
+  );
 
   return (
     <div className="flex flex-col h-full bg-[#12151e] border border-white/12 rounded-xl overflow-hidden shadow-lg">
@@ -109,6 +196,7 @@ export function CodeEditor({ file, onChange, isDirty, targetLine }: CodeEditorPr
       {/* CodeMirror Workspace */}
       <div className="flex-1 overflow-auto font-mono text-[13px] bg-[#090A0F]">
         <CodeMirror
+          key={file.path}
           ref={editorRef}
           value={file.content}
           height="100%"
@@ -116,37 +204,8 @@ export function CodeEditor({ file, onChange, isDirty, targetLine }: CodeEditorPr
           extensions={extensions}
           readOnly={!file.isEditable}
           editable={file.isEditable}
-          onChange={(val) => {
-            if (file.isEditable) {
-              onChange(val);
-            }
-          }}
-          basicSetup={{
-            lineNumbers: true,
-            highlightActiveLineGutter: true,
-            highlightSpecialChars: true,
-            history: true,
-            foldGutter: true,
-            drawSelection: true,
-            dropCursor: true,
-            allowMultipleSelections: true,
-            indentOnInput: true,
-            syntaxHighlighting: true,
-            bracketMatching: true,
-            closeBrackets: true,
-            autocompletion: true,
-            rectangularSelection: true,
-            crosshairCursor: true,
-            highlightActiveLine: true,
-            highlightSelectionMatches: true,
-            closeBracketsKeymap: true,
-            defaultKeymap: true,
-            searchKeymap: true,
-            historyKeymap: true,
-            foldKeymap: true,
-            completionKeymap: true,
-            lintKeymap: true,
-          }}
+          onChange={handleChange}
+          basicSetup={file.isEditable ? SETUP_EDITABLE : SETUP_READONLY}
           className="h-full"
         />
       </div>

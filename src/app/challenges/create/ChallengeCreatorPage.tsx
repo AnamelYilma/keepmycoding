@@ -702,7 +702,10 @@ export default function ChallengeCreatorPage() {
 
           {error && (
             <p className="mt-4 rounded-lg border border-rose-500/30 px-4 py-3 text-sm text-rose-300" role="alert">
-              {error} <Link href="/login" className="underline">Sign in</Link>
+              {error}{' '}
+              {error.toLowerCase().includes('sign in') && (
+                <Link href="/login?next=/challenges/create" className="underline">Sign in</Link>
+              )}
             </p>
           )}
           {saved && <p className="mt-4 text-sm text-emerald-300" role="status">Challenge saved successfully.</p>}

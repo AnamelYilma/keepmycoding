@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { PromptWizardPage } from './PromptWizardPage';
-import { createSupabaseServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
+import { getServerUser, isSupabaseConfigured } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
   title: 'Challenge Prompt Generator | KeepCoding',
@@ -10,18 +10,8 @@ export const metadata: Metadata = {
 };
 
 async function PromptContent() {
-  let currentUser = null;
   if (isSupabaseConfigured()) {
-    try {
-      const supabase = await createSupabaseServerClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      currentUser = user;
-    } catch {
-      // ignore
-    }
-
+    const currentUser = await getServerUser();
     if (!currentUser) {
       redirect('/login?next=/prompt');
     }

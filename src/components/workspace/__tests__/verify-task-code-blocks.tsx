@@ -44,3 +44,6 @@ assert(lines[1].kind === 'code' && lines[1].code === expectedCode, 'code lines g
 const html = renderToStaticMarkup(<TaskGuidePane task={task} tests={[]} language="python" />);
 assert(html.includes('<pre') && html.includes('overflow-x-auto'), 'code renders in a scrollable pre block');
 assert(html.includes('def square(n):\n    if n in seen'), 'rendered code keeps nested indentation');
+
+const gapped = groupTaskLines('- Example:\n    def f():\n        return 1\n\n    print(f())\n\n- After');
+assert(gapped.length === 3 && gapped[1].kind === 'code' && gapped[1].code === 'def f():\n    return 1\n\nprint(f())', 'blank line inside code is kept, trailing blank dropped');

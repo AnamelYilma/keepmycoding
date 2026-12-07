@@ -247,3 +247,85 @@ HINTS:
 ## UI render check
 
 The three new samples were run through `parseTaskSections` in `src/components/workspace/TaskGuidePane.tsx`. Each header became exactly one section. Hint and checklist lines stayed inside their section because they start with "- ". Example code lines are indented 4 spaces, so they never become section headers. Every section contains a bullet, so the pane renders it line by line; code indentation is trimmed in the pane but each code line stays on its own row.
+
+## Real AI output (Sonnet, Python level 1, Fix Bug)
+
+Generated from the new master prompt with no edits. Parsed by `parseTaskSections`: all 11 sections found, both LEARN FIRST examples render as code blocks.
+
+```text
+---TASK---
+ACTION:
+FIX BUG
+
+REAL-LIFE STORY:
+- A web API for a bank app gets a request from a phone. The phone sends a header called Authorization. The header holds a login token.
+- The server must read the token from that header. If the header is wrong, the server must say "not allowed", not crash.
+- header = a line of extra information sent with a web request
+- token = a secret text that proves who the user is
+- Bearer = a word at the start of the header that says "the next text is a token"
+
+GOAL:
+- Fix get_bearer_token so it returns the token from a good header.
+- For any bad header, it must return None and never crash.
+
+CURRENT VS EXPECTED BEHAVIOR:
+- Current: The function cuts the text at the first space and takes the second piece. It crashes on a missing header. It crashes on the text "Bearer". It also accepts "Basic abc123", which is not a Bearer header. It returns an empty text for "Bearer ".
+- Expected: A good header like "Bearer abc123" gives "abc123". Every other input gives None.
+
+LEARN FIRST:
+- split() with no argument = cuts text at any amount of spaces and throws away empty pieces.
+    line = "  apple   pie  "
+    parts = line.split()
+    print(parts)
+    print(len(parts))
+    # prints: ['apple', 'pie']
+    # prints: 2
+- Guard clause = check the bad input first and return early, so the rest of the code can trust the input.
+    def shout(text):
+        if not isinstance(text, str):
+            return ""
+        return text.upper() + "!"
+
+    print(shout("hi"))
+    print(shout(None))
+    # prints: HI!
+    # prints: (an empty line)
+
+BUSINESS LOGIC:
+- The header must be text. None or a number would crash the code, and a crash can show an error page to an attacker. Return None.
+- The first word must be Bearer. Other kinds, like Basic, carry a password, not a token, so they must not be accepted here.
+- Bearer can be written in any letter case. Web rules say the word is not case sensitive, so "bearer abc" is valid.
+- There must be exactly two words: Bearer and the token. A third word means the header is broken, so reject it.
+- The token must not be empty. An empty token would look like a login that has no proof.
+
+WHERE TO WORK:
+- Edit: src/auth_header.py, function get_bearer_token
+- Reference: none, this is a single file challenge
+
+HOW TO APPROACH THIS:
+1. Check the type of the input first. Stop early if it is not text.
+2. Cut the text into words.
+3. Check the number of words and the first word.
+4. Return the token, or None for anything else.
+
+EDGE CASES TO WATCH:
+- get_bearer_token("Bearer abc123") -> "abc123" (good header)
+- get_bearer_token("bearer abc123") -> "abc123" (small letters are fine)
+- get_bearer_token("Bearer") -> None (no token)
+- get_bearer_token("Bearer ") -> None (token is empty)
+- get_bearer_token("Basic abc123") -> None (wrong kind)
+- get_bearer_token("Bearer a b") -> None (too many words)
+- get_bearer_token("") -> None (empty header)
+- get_bearer_token(None) -> None (header missing)
+
+FINISH CHECKLIST:
+- get_bearer_token(header) returns the token text for a good header (test 1)
+- get_bearer_token(header) returns None for missing or non-text headers, or a missing token (test 2)
+- get_bearer_token(header) returns None for a wrong word or too many words (test 3)
+
+HINTS:
+- Hint 1, a small nudge: Run the function in your head with None and with "Bearer". Which line fails first?
+- Hint 2, a bigger push: You need to check three things: the input is text, there are exactly two words, and the first word is Bearer in any letter case.
+- Hint 3, the shape of the code: first an if for the type, then cut the text into words, then one if for the word count and the first word, then return the token.
+
+```

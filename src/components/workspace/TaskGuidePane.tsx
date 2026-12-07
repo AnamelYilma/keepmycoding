@@ -82,15 +82,20 @@ export type TaskLine = { kind: 'text'; text: string } | { kind: 'code'; code: st
 export function groupTaskLines(content: string): TaskLine[] {
   const out: TaskLine[] = [];
   for (const line of content.replace(/\r\n/g, '\n').split('\n')) {
-    if (!line.trim()) continue;
+    const prev = out[out.length - 1];
+    if (!line.trim()) {
+      // Keep blank lines inside example code (e.g. between a Python def and its calls).
+      if (prev?.kind === 'code') prev.code += '\n';
+      continue;
+    }
     if (line.startsWith('    ')) {
-      const prev = out[out.length - 1];
       if (prev?.kind === 'code') prev.code += '\n' + line.slice(4);
       else out.push({ kind: 'code', code: line.slice(4) });
     } else {
       out.push({ kind: 'text', text: line });
     }
   }
+  for (const item of out) if (item.kind === 'code') item.code = item.code.replace(/\n+$/, '');
   return out;
 }
 

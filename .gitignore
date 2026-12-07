@@ -50,3 +50,4 @@ review/
 *.tsbuildinfo
 next-env.d.ts
 /.superpowers
+/audit

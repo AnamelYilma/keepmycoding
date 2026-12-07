@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { connection } from 'next/server';
 
 function getSupabaseConfig() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -27,7 +28,7 @@ export async function createSupabaseServerClient() {
             cookieStore.set(name, value, options);
           });
         } catch {
-          // Server Components cannot write cookies. proxy.ts refreshes sessions.
+          // Server Components cannot write cookies. src/proxy.ts refreshes sessions.
         }
       },
     },
@@ -39,4 +40,23 @@ export function isSupabaseConfigured() {
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
     (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
   );
+}
+
+/**
+ * Reads the current authenticated user only at request time.
+ * Calling connection() first stops Next.js 16 Cache Components from running
+ * Supabase's Date.now() and fetch() checks during build or link-prefetch prerendering.
+ */
+export async function getServerUser() {
+  if (!isSupabaseConfigured()) return null;
+  await connection();
+  try {
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    return user;
+  } catch {
+    return null;
+  }
 }

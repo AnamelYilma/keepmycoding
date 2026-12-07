@@ -3,26 +3,17 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import AuthFrame from '@/app/auth/AuthFrame';
 import AuthForm from '@/app/auth/AuthForm';
-import { createSupabaseServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
+import { getServerUser } from '@/lib/supabase/server';
+import { safeDestination } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Create your account | KeepCoding' };
 
-async function SignUpContent() {
-  let currentUser = null;
-  if (isSupabaseConfigured()) {
-    try {
-      const supabase = await createSupabaseServerClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      currentUser = user;
-    } catch {
-      // Continue to signup if unauthenticated or session check fails
-    }
-  }
+async function SignUpContent({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const currentUser = await getServerUser();
 
   if (currentUser) {
-    redirect('/challenges');
+    const { next } = await searchParams;
+    redirect(safeDestination(next ?? null));
   }
 
   return (
@@ -34,10 +25,10 @@ async function SignUpContent() {
   );
 }
 
-export default function SignUpPage() {
+export default function SignUpPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   return (
     <Suspense fallback={<div className="min-h-screen bg-[#090A0F]" />}>
-      <SignUpContent />
+      <SignUpContent searchParams={searchParams} />
     </Suspense>
   );
 }

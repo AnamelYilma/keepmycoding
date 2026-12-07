@@ -1,0 +1,46 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { TaskGuidePane, groupTaskLines, parseTaskSections } from '../TaskGuidePane';
+
+function assert(condition: boolean, message: string) {
+  if (!condition) {
+    console.error(`[FAIL] ${message}`);
+    throw new Error(message);
+  }
+  console.log(`[PASS] ${message}`);
+}
+
+// Python level 7 sample from docs/task-format-comparison.md
+const task = [
+  'LEARN FIRST:',
+  '- dict as a memory = save a result by key, look it up before doing work again.',
+  '    seen = {}',
+  '    def square(n):',
+  '        if n in seen: return seen[n]',
+  '        seen[n] = n * n',
+  '        return seen[n]',
+  '    print(square(4), len(seen))  # prints: 16 1',
+  '',
+  'HINTS:',
+  '- Hint 1, a small nudge: look up the key before anything else.',
+].join('\n');
+
+const expectedCode = [
+  'seen = {}',
+  'def square(n):',
+  '    if n in seen: return seen[n]',
+  '    seen[n] = n * n',
+  '    return seen[n]',
+  'print(square(4), len(seen))  # prints: 16 1',
+].join('\n');
+
+console.log('--- Verifying task code blocks ---');
+const sections = parseTaskSections(task);
+assert(sections.map((s) => s.title).join('|') === 'LEARN FIRST|HINTS', 'code lines do not become section headers');
+
+const lines = groupTaskLines(sections[0].content);
+assert(lines.length === 2 && lines[0].kind === 'text', 'bullet stays a text line');
+assert(lines[1].kind === 'code' && lines[1].code === expectedCode, 'code lines group into one block with indentation kept');
+
+const html = renderToStaticMarkup(<TaskGuidePane task={task} tests={[]} language="python" />);
+assert(html.includes('<pre') && html.includes('overflow-x-auto'), 'code renders in a scrollable pre block');
+assert(html.includes('def square(n):\n    if n in seen'), 'rendered code keeps nested indentation');

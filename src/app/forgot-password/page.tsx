@@ -3,23 +3,12 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import AuthFrame from '@/app/auth/AuthFrame';
 import AuthForm from '@/app/auth/AuthForm';
-import { createSupabaseServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
+import { getServerUser } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Reset your password | KeepCoding' };
 
 async function ForgotPasswordContent() {
-  let currentUser = null;
-  if (isSupabaseConfigured()) {
-    try {
-      const supabase = await createSupabaseServerClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      currentUser = user;
-    } catch {
-      // Continue to forgot-password if unauthenticated or session check fails
-    }
-  }
+  const currentUser = await getServerUser();
 
   if (currentUser) {
     redirect('/challenges');

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FileCode, BookOpen, Layers } from 'lucide-react';
 import { Challenge, ChallengeFile } from '@/lib/types/challenge';
 import { WorkspaceHeader } from './WorkspaceHeader';
@@ -8,6 +8,9 @@ import { FileList } from './FileList';
 import { SymbolOutline } from './SymbolOutline';
 import { CodeEditor } from './CodeEditor';
 import { TaskGuidePane } from './TaskGuidePane';
+import { TASK_PANEL_MIN, TASK_PANEL_STORAGE_KEY, clampTaskPanelWidth, maxTaskPanelWidth } from './taskPanelWidth';
+
+const KEY_STEP = 24;
 
 interface WorkspaceLayoutProps {
   challenge: Challenge;
@@ -44,6 +47,93 @@ export function WorkspaceLayout({
 }: WorkspaceLayoutProps) {
   const [mobileTab, setMobileTab] = useState<'editor' | 'task' | 'files'>('editor');
   const [targetLine, setTargetLine] = useState<number | null>(null);
+  // null keeps the default grid proportions until the user resizes.
+  const [taskWidth, setTaskWidth] = useState<number | null>(null);
+  const [maxWidth, setMaxWidth] = useState(TASK_PANEL_MIN);
+  const [defaultWidth, setDefaultWidth] = useState(TASK_PANEL_MIN);
+  const [isResizing, setIsResizing] = useState(false);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const taskRef = useRef<HTMLElement>(null);
+  const handleRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
+
+  const handleWidth = () => handleRef.current?.offsetWidth ?? 0;
+  const clampWidth = (w: number) => clampTaskPanelWidth(w, rowRef.current?.clientWidth ?? 0, handleWidth());
+
+  const applyWidth = (w: number | null) => {
+    const next = w === null ? null : clampWidth(w);
+    setTaskWidth(next);
+    try {
+      if (next === null) localStorage.removeItem(TASK_PANEL_STORAGE_KEY);
+      else localStorage.setItem(TASK_PANEL_STORAGE_KEY, String(next));
+    } catch {
+      // storage unavailable (private mode); width still applies for this session
+    }
+  };
+
+  // Read the saved width after mount so server and client markup match.
+  useEffect(() => {
+    let stored: number | null = null;
+    try {
+      const raw = localStorage.getItem(TASK_PANEL_STORAGE_KEY);
+      if (raw !== null && Number.isFinite(Number(raw))) stored = Number(raw);
+    } catch {
+      stored = null;
+    }
+    const sync = () => {
+      const row = rowRef.current;
+      if (!row) return;
+      const handle = handleRef.current?.offsetWidth ?? 0;
+      setMaxWidth(maxTaskPanelWidth(row.clientWidth, handle));
+      // Default 3-of-12 share, used for aria-valuenow before any resize.
+      setDefaultWidth(Math.round(row.clientWidth * (window.innerWidth >= 1024 ? 0.3 : 1 / 3)));
+      setTaskWidth((w) => (w === null ? w : clampTaskPanelWidth(w, row.clientWidth, handle)));
+    };
+    if (stored !== null && rowRef.current) {
+      setTaskWidth(clampTaskPanelWidth(stored, rowRef.current.clientWidth, handleRef.current?.offsetWidth ?? 0));
+    }
+    sync();
+    window.addEventListener('resize', sync);
+    return () => window.removeEventListener('resize', sync);
+  }, []);
+
+  const currentTaskWidth = () => taskWidth ?? taskRef.current?.getBoundingClientRect().width ?? TASK_PANEL_MIN;
+
+  const onHandlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = { startX: e.clientX, startWidth: currentTaskWidth() };
+    setIsResizing(true);
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = 'col-resize';
+  };
+
+  const onHandlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    setTaskWidth(clampWidth(drag.startWidth - (e.clientX - drag.startX)));
+  };
+
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    setIsResizing(false);
+    document.body.style.userSelect = '';
+    document.body.style.cursor = '';
+    applyWidth(currentTaskWidth());
+  };
+
+  const onHandleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // The handle sits left of the panel, so moving it left widens the panel.
+    const steps: Record<string, number> = { ArrowLeft: KEY_STEP, ArrowRight: -KEY_STEP };
+    if (e.key in steps) applyWidth(currentTaskWidth() + steps[e.key]);
+    else if (e.key === 'Home') applyWidth(TASK_PANEL_MIN);
+    else if (e.key === 'End') applyWidth(Number.MAX_SAFE_INTEGER);
+    else return;
+    e.preventDefault();
+  };
 
   const handleSelectSymbol = (lineNumber: number) => {
     // Switch to editor tab on mobile if currently in files tab
@@ -145,10 +235,12 @@ export function WorkspaceLayout({
         </aside>
 
         {/* Center Column: Editor (6.5 of 12 columns) */}
+        {/* Editor + task panel share one flex row on md+ so the handle can trade width between them */}
+        <div ref={rowRef} className="contents md:flex md:col-span-9 lg:col-span-10 min-w-0 min-h-0 h-full">
         <div
           className={`${
             mobileTab === 'editor' ? 'flex flex-1' : 'hidden'
-          } md:flex md:col-span-6 lg:col-span-7 flex-col h-full min-h-0`}
+          } md:flex md:flex-1 md:min-w-0 flex-col h-full min-h-0 ${isResizing ? 'pointer-events-none' : ''}`}
         >
           <CodeEditor
             file={activeFile}
@@ -158,12 +250,42 @@ export function WorkspaceLayout({
           />
         </div>
 
-        {/* Right Column: Task, Tests, Cheat Sheet (3 of 12 columns) */}
+        <div
+          ref={handleRef}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize task panel"
+          aria-valuenow={taskWidth ?? defaultWidth}
+          aria-valuemin={TASK_PANEL_MIN}
+          aria-valuemax={maxWidth}
+          tabIndex={0}
+          onPointerDown={onHandlePointerDown}
+          onPointerMove={onHandlePointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onKeyDown={onHandleKeyDown}
+          onDoubleClick={() => applyWidth(null)}
+          title="Drag to resize. Double-click to reset."
+          className="hidden md:flex w-2 sm:w-3 shrink-0 cursor-col-resize touch-none items-center justify-center group rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
+        >
+          <span
+            aria-hidden="true"
+            className={`h-10 w-0.5 rounded-full transition-colors ${
+              isResizing ? 'bg-[#88BDA4]' : 'bg-white/15 group-hover:bg-white/35'
+            }`}
+          />
+        </div>
+
+        {/* Right Column: Task, Tests, Cheat Sheet (default 3 of 12 columns) */}
         <aside
+          ref={taskRef}
           aria-label="Task specifications and acceptance tests"
+          style={taskWidth === null ? undefined : ({ '--task-w': `${taskWidth}px` } as React.CSSProperties)}
           className={`${
             mobileTab === 'task' ? 'flex flex-1' : 'hidden'
-          } md:flex md:col-span-3 lg:col-span-3 flex-col h-full min-h-0`}
+          } md:flex md:flex-none ${
+            taskWidth === null ? 'md:basis-1/3 lg:basis-[30%]' : 'md:basis-(--task-w)'
+          } min-w-0 flex-col h-full min-h-0`}
         >
           <TaskGuidePane
             task={challenge.task}
@@ -171,6 +293,7 @@ export function WorkspaceLayout({
             language={challenge.metadata.editableLanguage || 'code'}
           />
         </aside>
+        </div>
       </main>
     </div>
   );

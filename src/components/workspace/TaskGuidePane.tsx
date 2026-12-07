@@ -76,6 +76,37 @@ export function parseTaskSections(rawTask: string): TaskSection[] {
   return sections;
 }
 
+export type TaskLine = { kind: 'text'; text: string } | { kind: 'code'; code: string };
+
+// Lines indented 4+ spaces are example code (prompt layout rule); keep them together with indentation.
+export function groupTaskLines(content: string): TaskLine[] {
+  const out: TaskLine[] = [];
+  for (const line of content.replace(/\r\n/g, '\n').split('\n')) {
+    const prev = out[out.length - 1];
+    if (!line.trim()) {
+      // Keep blank lines inside example code (e.g. between a Python def and its calls).
+      if (prev?.kind === 'code') prev.code += '\n';
+      continue;
+    }
+    if (line.startsWith('    ')) {
+      if (prev?.kind === 'code') prev.code += '\n' + line.slice(4);
+      else out.push({ kind: 'code', code: line.slice(4) });
+    } else {
+      out.push({ kind: 'text', text: line });
+    }
+  }
+  for (const item of out) if (item.kind === 'code') item.code = item.code.replace(/\n+$/, '');
+  return out;
+}
+
+export function TaskCodeBlock({ code }: { code: string }) {
+  return (
+    <pre className="p-2.5 rounded-lg bg-black/40 border border-white/5 overflow-x-auto text-[12px] leading-relaxed font-mono text-zinc-100">
+      <code>{code}</code>
+    </pre>
+  );
+}
+
 export function getBadgeClass(rawLabel: string) {
   const lower = rawLabel.toLowerCase();
   if (lower === 'current') return 'text-amber-400 bg-amber-400/10 border-amber-400/25';
@@ -359,7 +390,9 @@ export function TaskSpecificationView({ task, challengeType }: { task: string; c
 
                   {isNumberedList ? (
                     <div className="space-y-2 pl-0.5 min-w-0">
-                      {sec.content.split('\n').filter((l) => l.trim()).map((line, lIdx) => {
+                      {groupTaskLines(sec.content).map((item, lIdx) => {
+                        if (item.kind === 'code') return <TaskCodeBlock key={lIdx} code={item.code} />;
+                        const line = item.text;
                         const matchNum = line.match(/^(\d+)\.\s*(.*)$/);
                         if (matchNum) {
                           return (
@@ -380,7 +413,9 @@ export function TaskSpecificationView({ task, challengeType }: { task: string; c
                     </div>
                   ) : isBulletList ? (
                     <div className="space-y-2 pl-0.5 min-w-0">
-                      {sec.content.split('\n').filter((l) => l.trim()).map((line, lIdx) => {
+                      {groupTaskLines(sec.content).map((item, lIdx) => {
+                        if (item.kind === 'code') return <TaskCodeBlock key={lIdx} code={item.code} />;
+                        const line = item.text;
                         const matchBullet = line.match(/^[-*•]\s*(.*)$/);
                         if (matchBullet) {
                           return (

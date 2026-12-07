@@ -136,54 +136,63 @@ export const SUPPORTED_LANGUAGES = [
   'HTML/CSS',
 ] as const;
 
-/**
- * Builds the complete master prompt for external AI generation.
- */
-export function generateMasterPrompt(options: PromptOptions): string {
-  const trackInfo = TRACK_DEFINITIONS[options.track] || TRACK_DEFINITIONS[1];
-  const type = normalizeChallengeType(options.type);
-  const historyText = formatHistoryForPrompt(options.history || []);
-  const isGuidedLevel = options.level <= 5;
+const LEARNER_TASK_RULES = `CRITICAL CLARITY RULE: Write for a beginner whose first language is not English. Use short sentences and plain, common words. Show an example before you state a rule. Give a 1-line meaning the first time you use any technical or business word.
+TASK TEXT LAYOUT RULE: The task text is shown line by line. Start every content line with "- " or "1. ". Never start a line with a word followed by a colon (like "Hint 1:") unless it is a section header. Indent every line of example code by 4 spaces and keep each code line short.`;
 
-  const taskFormatSpec = isGuidedLevel
-    ? `---TASK---
+const GUIDED_TASK_FORMAT = `---TASK---
 Write the task explanation using EXACTLY these section headers, in this order.
-CRITICAL CLARITY RULE: Use plain, simple English words. Avoid heavy jargon. Keep sentences short and easy for non-native speakers to understand instantly.
+${LEARNER_TASK_RULES}
 
 ACTION:
 [1 or 2 words: BUILD, FIX BUG, REFACTOR, FIND BUG, or EDGE CASES]
 
+REAL-LIFE STORY:
+2 to 3 short lines: where this code lives in a real product and who uses it. Use familiar domains only (a shop, a bank account, a library, a bus ticket, a to-do app).
+- Then give a 1-line meaning for every business word, e.g. "- discount = money taken off the price".
+
 GOAL:
-1 to 2 short sentences stating the exact objective in plain English. Keep it simple and direct.
+1 to 2 short sentences stating the exact objective in plain English.
 
 CURRENT VS EXPECTED BEHAVIOR:
 - Current: What the code currently does wrong or what is missing.
 - Expected: What the code must do when working correctly.
 
-IF STUCK: LEARN THESE TOPICS & SYNTAX:
-Short bullet points detailing what the developer needs to understand before writing code. Cover concept, syntax, and framework, with exact search queries in parentheses:
-- Concept: [Core pattern or invariant] (Search: "exact topic to search on YouTube/Google")
-- Syntax: [Language-specific idiom, struct receiver, type, or error pattern] (Search: "language syntax query")
-- Framework: [Library or module API pattern] (Search: "framework query")
+LEARN FIRST:
+Teach only the 1 or 2 NEW code ideas this task needs. Every other idea must be something a learner at this level already knows. For each new idea:
+- [Idea name] = 1-line simple meaning.
+- A small COMPLETE runnable example on a DIFFERENT toy problem (never the task answer, never the task domain). It has an entry point (main function or top-level call), prints output, and a comment shows the printed result, e.g. "// prints: 7". Indent each code line by 4 spaces.
+Do NOT send the learner to search links or outside pages. Everything needed is on this page.
 
-PRACTICAL TIPS & WATCHOUTS:
-2 to 3 concrete code tips and boundary checks (e.g. timestamp seconds vs milliseconds, <= vs < boundary comparisons, slice bounds, nil checks).
+BUSINESS LOGIC:
+- One line per rule: the rule, then why it exists in the real world, e.g. "- Quantity must be 1 or more. Quantity -5 would mean the shop pays the customer, so reject it."
 
 WHERE TO WORK:
 - Edit: [file path and function name to inspect/modify]
 - Reference: [read-only companion files and what each is for]
 
 HOW TO APPROACH THIS:
-3 to 4 numbered investigation steps guiding how to think about and debug the problem. Guide the developer's reasoning, but DO NOT provide the code solution. Use simple, direct words.
+3 to 4 numbered steps showing how a senior developer thinks, e.g. 1. Check the input. 2. Do the math. 3. Apply the business rule. 4. Return a clean result or a clear error. Guide the reasoning only. DO NOT write solution code.
 
 EDGE CASES TO WATCH:
-Bullet points covering boundary inputs, equal-value thresholds, or special states.`
-    : `---TASK---
+Show edge cases as an input and output table, one row per line, e.g. "- applyDiscount(100, 0) -> 100 (no discount)". Cover boundary inputs, equal-value thresholds, and empty or invalid values.
+
+FINISH CHECKLIST:
+- One line per exact function the learner must write or fix, with its name and what it returns, matched to the tests (e.g. "- calculateTotal(items) returns the total in cents (tests 1 to 3)").
+
+HINTS:
+- Hint 1, a small nudge: which idea or line to look at first.
+- Hint 2, a bigger push: the key check or step that is missing.
+- Hint 3, the shape of the code (for example the order of the if checks) without the real answer.`;
+
+const ADVANCED_TASK_FORMAT = `---TASK---
 Write the task specification using EXACTLY these section headers, in this order.
-CRITICAL CLARITY RULE: Use plain, simple English words. Avoid heavy jargon. Keep sentences short and easy for non-native speakers to understand instantly.
+${LEARNER_TASK_RULES}
 
 ACTION:
 [1 or 2 words: BUILD, FIX BUG, REFACTOR, FIND BUG, or EDGE CASES]
+
+REAL-LIFE STORY:
+2 to 3 short lines: which real product uses this code and who depends on it. Give a 1-line meaning for every business word.
 
 OBJECTIVE & ARCHITECTURAL CONTEXT:
 1-2 simple sentences stating the system goal, layer, and purpose in plain English without unnecessary academic words.
@@ -192,14 +201,11 @@ CURRENT VS EXPECTED BEHAVIOR:
 - Current: What the code currently does wrong or what is missing.
 - Expected: What the code must do when working correctly.
 
-IF STUCK: LEARN THESE TOPICS & SYNTAX:
-Short bullet points listing the core patterns, language primitives, or system concepts required. Include recommended search keywords in parentheses:
-- Concept: [Core pattern or role in architecture] (Search: "exact topic to google")
-- Syntax: [Language syntax or type pattern] (Search: "syntax query")
-- Framework: [System module or library contract] (Search: "framework query")
+LEARN FIRST:
+- Only for a code idea that is new at this level (max 1): a 1-line meaning plus a short complete runnable example on a different toy problem, with printed output shown in a comment. Indent code by 4 spaces. Skip this section if nothing is new. Never use search links.
 
-PRACTICAL TIPS & WATCHOUTS:
-2 to 3 concrete code tips and boundary checks.
+BUSINESS LOGIC:
+- One line per rule and why it exists in the real world.
 
 TARGET BOUNDARY:
 - Editable: [target file(s) and entrypoints]
@@ -209,10 +215,27 @@ FAILURE MODES & SYSTEM INVARIANTS:
 State invariants, concurrency, or integrity rules that must be maintained. Keep sentences simple and direct.
 
 HOW TO APPROACH THIS:
-3 to 4 numbered investigation steps guiding how to approach the architecture safely.
+3 to 4 numbered senior-developer thinking steps. No solution code.
 
 EDGE CASES & CONSTRAINTS:
-Specific boundary conditions, exploit vectors, or scale/timing limits to guard against.`;
+Boundary conditions, exploit vectors, or scale/timing limits. An input -> output table is fine.
+
+FINISH CHECKLIST:
+- One line per exact function to write or fix, matched to the tests.
+
+HINTS:
+- Hint 1, a small nudge. Hint 2, a bigger push. Hint 3, the shape of the code without the answer. One hint per line.`;
+
+/**
+ * Builds the complete master prompt for external AI generation.
+ */
+export function generateMasterPrompt(options: PromptOptions): string {
+  const trackInfo = TRACK_DEFINITIONS[options.track] || TRACK_DEFINITIONS[1];
+  const type = normalizeChallengeType(options.type);
+  const historyText = formatHistoryForPrompt(options.history || []);
+  const isGuidedLevel = options.level <= 5;
+
+  const taskFormatSpec = isGuidedLevel ? GUIDED_TASK_FORMAT : ADVANCED_TASK_FORMAT;
 
   return `You are the KeepCoding Challenge Architect.
 Do not write the challenge immediately. First ask whether the developer already has a topic, real problem, coding technique, or code they want to turn into a challenge, or wants you to suggest a topic. Ask one focused follow-up question at a time until you understand their goal. If they bring code or a repository link, ask what matters and include only the relevant code in the final challenge. The challenge must be understandable without opening external links. If they want you to suggest a topic, choose one based on the selected track, level, and language.
@@ -234,8 +257,8 @@ LANGUAGE ECOSYSTEM ALIGNMENT (STRICTLY REQUIRED):
   * PHP: Web request lifecycle, HTTP middleware, SQL query builders, arrays. (NEVER generate browser DOM form touched state machines for PHP!)
 
 ANTI-SPOON-FEEDING & CLARITY RULE:
-Under CURRENT VS EXPECTED BEHAVIOR and HOW TO APPROACH THIS, define what the code must do and list the acceptance criteria.
-NEVER reveal the exact code diff, bug line, or step-by-step solution pseudo-code in the task guide. The developer must debug and write the code themselves.
+Under CURRENT VS EXPECTED BEHAVIOR, HOW TO APPROACH THIS and FINISH CHECKLIST, define what the code must do and list the acceptance criteria.
+NEVER reveal the exact code diff, bug line, or step-by-step solution pseudo-code in the task guide. LEARN FIRST examples and HINTS must teach the idea on a different toy problem, never the answer. The developer must debug and write the code themselves.
 
 PREVIOUS CHALLENGE HISTORY (DO NOT REPEAT CONCEPTS FROM THESE):
 ${historyText}
@@ -353,8 +376,8 @@ LANGUAGE ECOSYSTEM ALIGNMENT (STRICTLY REQUIRED):
   * PHP: Web request lifecycle, HTTP middleware, SQL query builders, arrays. (NEVER generate browser DOM form touched state machines for PHP!)
 
 ANTI-SPOON-FEEDING & CLARITY RULE:
-Under CURRENT VS EXPECTED BEHAVIOR and HOW TO APPROACH THIS, define what the code must do and list the acceptance criteria.
-NEVER reveal the exact code diff, bug line, or step-by-step solution pseudo-code in the task guide. The developer must debug and write the code themselves.
+Under CURRENT VS EXPECTED BEHAVIOR, HOW TO APPROACH THIS and FINISH CHECKLIST, define what the code must do and list the acceptance criteria.
+NEVER reveal the exact code diff, bug line, or step-by-step solution pseudo-code in the task guide. LEARN FIRST examples and HINTS must teach the idea on a different toy problem, never the answer. The developer must debug and write the code themselves.
 
 GENERATION INSTRUCTIONS:
 ${input.mode === 'suggest' ? suggestInstructions : ideaInstructions}
@@ -371,40 +394,9 @@ title: [Punchy, practical 3 to 7 word challenge title, e.g. Verify Expired Acces
 editableLanguage: ${langLower}
 editableFiles: src/solution.${fileExt}
 
----TASK---
-Write the task explanation using EXACTLY these section headers, in this order.
-CRITICAL CLARITY RULE: Use plain, simple English words. Avoid heavy jargon. Keep sentences short and easy for non-native English speakers to understand instantly.
+${input.level <= 5 ? GUIDED_TASK_FORMAT : ADVANCED_TASK_FORMAT}
 
-ACTION:
-[1 or 2 words: BUILD, FIX BUG, REFACTOR, or EDGE CASES]
-
-GOAL:
-1 to 2 short sentences in plain English stating the exact objective. Keep it simple and direct.
-
-CURRENT VS EXPECTED BEHAVIOR:
-- Current: What the code currently does wrong or what is missing.
-- Expected: What the code must do when working correctly.
-
-IF STUCK: LEARN THESE TOPICS & SYNTAX:
-- Concept: [Core pattern or domain rule] (Search: "exact topic to search on YouTube/Google")
-- Syntax: [Language syntax, method receiver, or error handling] (Search: "language syntax search query")
-- Framework: [API, router, or package pattern] (Search: "framework search query")
-
-PRACTICAL TIPS & WATCHOUTS:
-- Tip: [Concrete code advice, e.g. units, boundary operator <= vs <, nil check, etc.]
-- Tip: [Second practical tip]
-
-WHERE TO WORK:
-- Edit: src/solution.${fileExt} (Target functions: EXACTLY 1 function for Levels 1-2; 2-3 functions for Levels 3-5; 4-5 functions for Levels 6-8; 6-8 functions for Levels 9-12)
-- Reference: src/types.${fileExt} (Companion types and models)
-
-HOW TO APPROACH THIS:
-1. [First investigation step]
-2. [Second implementation step]
-3. [Third verification step]
-
-EDGE CASES TO WATCH:
-Bullet points covering boundary inputs, equal-value thresholds, or special states.
+In WHERE TO WORK or TARGET BOUNDARY, the editable file is src/solution.${fileExt} and companion types live in src/types.${fileExt}. Target functions: EXACTLY 1 function for Levels 1-2; 2-3 functions for Levels 3-5; 4-5 functions for Levels 6-8; 6-8 functions for Levels 9-12.
 
 ---FILE: src/solution.${fileExt}---
 [Provide the starter code that the solver will edit. Put clean raw code here without markdown backtick fences.

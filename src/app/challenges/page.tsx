@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import ChallengeLibraryPage from './ChallengeLibraryPage';
-import { createSupabaseServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
+import { getServerUser, isSupabaseConfigured } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
   title: 'Challenge Library | KeepCoding',
@@ -10,24 +10,23 @@ export const metadata: Metadata = {
 };
 
 async function ChallengeLibraryContent() {
-  let currentUser = null;
+  let initialUser: { id: string; email?: string; name: string } | null = null;
   if (isSupabaseConfigured()) {
-    try {
-      const supabase = await createSupabaseServerClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      currentUser = user;
-    } catch {
-      // ignore
-    }
-
+    const currentUser = await getServerUser();
     if (!currentUser) {
       redirect('/login?next=/challenges');
     }
+    initialUser = {
+      id: currentUser.id,
+      email: currentUser.email,
+      name:
+        (currentUser.user_metadata?.full_name as string) ||
+        currentUser.email?.split('@')[0] ||
+        'KeepCoding developer',
+    };
   }
 
-  return <ChallengeLibraryPage />;
+  return <ChallengeLibraryPage initialUser={initialUser} />;
 }
 
 export default function ChallengesRoute() {

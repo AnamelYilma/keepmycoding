@@ -13,8 +13,8 @@ export async function GET() {
     const { data: { user } } = await supabase.auth.getUser();
 
     // Query visible challenges: public community challenges, plus user's own challenges
-    let data: any[] | null = null;
-    let queryError: any = null;
+    let data: Array<Record<string, unknown>> | null = null;
+    let queryError: unknown = null;
 
     if (user) {
       // 1. Try with user ownership filter first (filters before order/limit)
@@ -52,7 +52,7 @@ export async function GET() {
     let userProfile: { id: string; email?: string; name: string } | null = null;
     let myAttempts: { challenge_id: string; started_at: string; completed_at: string | null }[] = [];
     let authorAttempts: { challenge_id: string; solver_id: string; solver_name: string; started_at: string; completed_at: string | null }[] = [];
-    let sharedChallenges: any[] = [];
+    let sharedChallenges: Array<Record<string, unknown>> = [];
 
     if (user) {
       userProfile = {
@@ -62,16 +62,23 @@ export async function GET() {
       };
 
       try {
+        const ownedChallengeIds = (data ?? [])
+          .filter((item) => item.owner_id === user.id)
+          .map((item) => item.id as string);
+
         const [attemptsRes, authorAttemptsRes, accessRes] = await Promise.allSettled([
           supabase
             .from('challenge_attempts')
             .select('challenge_id,started_at,completed_at')
             .eq('solver_id', user.id)
             .limit(300),
-          supabase
-            .from('challenge_attempts')
-            .select('challenge_id,solver_id,solver_name,started_at,completed_at')
-            .limit(500),
+          ownedChallengeIds.length > 0
+            ? supabase
+                .from('challenge_attempts')
+                .select('challenge_id,solver_id,started_at,completed_at')
+                .in('challenge_id', ownedChallengeIds)
+                .limit(500)
+            : Promise.resolve({ data: [], error: null }),
           supabase
             .from('challenge_access')
             .select('challenge_id,granted_at')
@@ -83,10 +90,51 @@ export async function GET() {
           myAttempts = attemptsRes.value.data;
         }
         if (authorAttemptsRes.status === 'fulfilled' && authorAttemptsRes.value.data) {
-          authorAttempts = authorAttemptsRes.value.data;
+          const rawAuthorAttempts = authorAttemptsRes.value.data as {
+            challenge_id: string;
+            solver_id: string;
+            started_at: string;
+            completed_at: string | null;
+          }[];
+          const activeOwnedIds = Array.from(new Set(rawAuthorAttempts.map((row) => row.challenge_id))).slice(0, 25);
+          const rpcResults = await Promise.allSettled(
+            activeOwnedIds.map(async (challengeId) => {
+              const { data: rows, error: rpcError } = await supabase.rpc('get_challenge_attempts', {
+                p_challenge_id: challengeId,
+              });
+              if (rpcError || !Array.isArray(rows)) return null;
+              return rows.map((row: {
+                solver_id: string;
+                solver_name: string;
+                started_at: string;
+                completed_at: string | null;
+              }) => ({
+                challenge_id: challengeId,
+                solver_id: row.solver_id,
+                solver_name: row.solver_name || 'KeepCoding developer',
+                started_at: row.started_at,
+                completed_at: row.completed_at,
+              }));
+            })
+          );
+
+          const byChallenge = new Map<string, typeof authorAttempts>();
+          rpcResults.forEach((res, idx) => {
+            if (res.status === 'fulfilled' && res.value) {
+              byChallenge.set(activeOwnedIds[idx], res.value);
+            }
+          });
+
+          authorAttempts = rawAuthorAttempts.map((row) => {
+            const enriched = byChallenge.get(row.challenge_id)?.find((item) => item.solver_id === row.solver_id);
+            return enriched ?? {
+              ...row,
+              solver_name: 'KeepCoding developer',
+            };
+          });
         }
         if (accessRes.status === 'fulfilled' && accessRes.value.data) {
-          const sharedIds = accessRes.value.data.map((r: any) => r.challenge_id);
+          const sharedIds = accessRes.value.data.map((r: { challenge_id: string }) => r.challenge_id);
           if (sharedIds.length > 0) {
             const { data: sharedRows, error: sharedError } = await supabase
               .from('challenges')

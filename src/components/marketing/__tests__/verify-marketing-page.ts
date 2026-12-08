@@ -19,6 +19,7 @@ const requiredFiles = [
   'HeroSection.tsx',
   'ValuePillars.tsx',
   'StudioFeatureSection.tsx',
+  'StudioCodeBox.tsx',
   'PromptCreatorSection.tsx',
   'McpFeatureSection.tsx',
   'InvitesFeatureSection.tsx',
@@ -60,7 +61,11 @@ for (const file of requiredFiles) {
 const heroContent = fs.readFileSync(path.join(marketingDir, 'HeroSection.tsx'), 'utf8');
 assert(!heroContent.includes('clipPath'), 'HeroSection does not use rigid SVG clipPath notches');
 assert(!heroContent.includes('InteractiveHeroWorkbench'), 'HeroSection has no artificial code box');
+assert(!heroContent.includes('StudioCodeBox'), 'HeroSection keeps code box out of the hero');
 assert(heroContent.includes('Code') && heroContent.includes('Hand.'), 'HeroSection renders stepped typography');
+
+const studioContent = fs.readFileSync(path.join(marketingDir, 'StudioFeatureSection.tsx'), 'utf8');
+assert(studioContent.includes('StudioCodeBox'), 'StudioFeatureSection includes StudioCodeBox after Section 02');
 
 const navContent = fs.readFileSync(path.join(marketingDir, 'MarketingNav.tsx'), 'utf8');
 assert(!navContent.includes("minWidth: '240px'"), 'MarketingNav removes colliding 240px minWidth lock');

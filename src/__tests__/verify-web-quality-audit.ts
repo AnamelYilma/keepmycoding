@@ -112,6 +112,7 @@ const interactiveFiles = [
   'src/components/marketing/MarketingNav.tsx',
   'src/components/marketing/HeroSection.tsx',
   'src/components/marketing/StudioFeatureSection.tsx',
+  'src/components/marketing/StudioCodeBox.tsx',
   'src/components/marketing/McpFeatureSection.tsx',
   'src/components/marketing/InvitesFeatureSection.tsx',
   'src/components/marketing/TrackGrid.tsx',

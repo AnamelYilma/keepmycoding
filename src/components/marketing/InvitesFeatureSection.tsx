@@ -6,16 +6,19 @@ const VISIBILITY_MODES = [
     icon: Timer,
     title: 'Temporary',
     note: 'Single practice session, discarded after.',
+    featured: false,
   },
   {
     icon: Lock,
     title: 'Private + Invite',
     note: 'Share /join/[token] links with your team.',
+    featured: true,
   },
   {
     icon: Globe,
     title: 'Public Library',
     note: 'Published to the KeepCoding catalog.',
+    featured: false,
   },
 ];
 
@@ -23,7 +26,7 @@ export default function InvitesFeatureSection() {
   return (
     <section
       id="invites"
-      className="scroll-mt-20 border-b border-white/[0.08] bg-[#090A0F]"
+      className="scroll-mt-20 border-b border-white/[0.14] bg-[#141a28]"
     >
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-12 sm:px-6 sm:py-16">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
@@ -36,23 +39,29 @@ export default function InvitesFeatureSection() {
             </h2>
           </div>
 
-          <p className="max-w-md text-xs leading-relaxed text-zinc-400 sm:text-sm">
+          <p className="max-w-md text-xs leading-relaxed text-zinc-200 sm:text-sm">
             Creators track starts and completions from activity records, while each solver&apos;s code stays strictly private.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 border-t border-l border-white/[0.08] lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {VISIBILITY_MODES.map((mode) => {
             const Icon = mode.icon;
             return (
               <div
                 key={mode.title}
-                className="flex items-start gap-3.5 border-r border-b border-white/[0.08] bg-[#0c0e14] p-5 transition-colors hover:bg-[#11131A]"
+                className={`flex items-start gap-3.5 rounded-xl border p-5 transition-colors ${
+                  mode.featured
+                    ? 'border-[#88BDA4]/55 bg-[#11241f]'
+                    : 'border-white/[0.14] bg-[#1a2234] hover:border-white/[0.26]'
+                }`}
               >
-                <Icon size={16} className="mt-0.5 shrink-0 text-[#88BDA4]" aria-hidden="true" />
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#88BDA4]/40 bg-[#0d141c] text-[#88BDA4]">
+                  <Icon size={15} aria-hidden="true" />
+                </div>
                 <div className="space-y-1">
                   <h3 className="text-sm font-bold text-[#F4F4F5]">{mode.title}</h3>
-                  <p className="text-xs text-zinc-400">{mode.note}</p>
+                  <p className="text-xs text-zinc-200">{mode.note}</p>
                 </div>
               </div>
             );

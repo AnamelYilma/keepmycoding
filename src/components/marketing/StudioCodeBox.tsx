@@ -169,7 +169,7 @@ export default function StudioCodeBox() {
                 </>
               ) : (
                 <>
-                  <span className="text-amber-300">  {/* TODO: Handle boundary and invalid inputs */}</span>
+                  <span className="text-amber-300">{'  // TODO: Handle boundary and invalid inputs'}</span>
                   {'\n'}
                   <span className="text-rose-300">{drill.brokenLine}</span>
                 </>

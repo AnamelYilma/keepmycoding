@@ -244,6 +244,7 @@ export function WorkspaceLayout({
         >
           <CodeEditor
             file={activeFile}
+            files={files}
             onChange={(val) => onUpdateFileContent(activeFile.path, val)}
             isDirty={isFileDirty(activeFile.path)}
             targetLine={targetLine}

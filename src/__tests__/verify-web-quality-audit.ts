@@ -111,7 +111,7 @@ assert(
 const interactiveFiles = [
   'src/components/marketing/MarketingNav.tsx',
   'src/components/marketing/HeroSection.tsx',
-  'src/components/marketing/InteractiveHeroWorkbench.tsx',
+  'src/components/marketing/TrackGrid.tsx',
   'src/components/home/MasterPromptCard.tsx',
   'src/components/home/PasteChallengeBox.tsx',
   'src/components/workspace/WorkspaceHeader.tsx',
@@ -164,8 +164,8 @@ assert(authFrame.includes('<aside'), 'AuthFrame renders semantic <aside> for sto
 assert(authFrame.includes('<section'), 'AuthFrame renders semantic <section> for auth form panel');
 
 // Aria live announcements
-const heroWorkbench = fs.readFileSync(path.join(projectRoot, 'src/components/marketing/InteractiveHeroWorkbench.tsx'), 'utf8');
-assert(heroWorkbench.includes('aria-live="polite"'), 'InteractiveHeroWorkbench has aria-live="polite" for verdict announcement');
+const trackGrid = fs.readFileSync(path.join(projectRoot, 'src/components/marketing/TrackGrid.tsx'), 'utf8');
+assert(trackGrid.includes('aria-live="polite"'), 'TrackGrid has aria-live="polite" for filter count announcement');
 
 const resultModal = fs.readFileSync(path.join(projectRoot, 'src/components/result/ResultModal.tsx'), 'utf8');
 assert(resultModal.includes('aria-live="polite"'), 'ResultModal has aria-live="polite" for evaluation announcement');

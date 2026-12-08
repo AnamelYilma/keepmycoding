@@ -13,9 +13,8 @@ interface MarketingNavProps {
 }
 
 const NAV_ITEMS = [
-  { href: '#live-workbench', label: 'Live Drill', isAnchor: true },
-  { href: '#practice-modes', label: 'Workflows', isAnchor: true },
-  { href: '#tracks', label: '10 Tracks', isAnchor: true },
+  { href: '#how', label: 'Loop', isAnchor: true },
+  { href: '#tracks', label: 'Tracks', isAnchor: true },
   { href: '/about', label: 'Story', isAnchor: false },
 ];
 
@@ -84,33 +83,28 @@ export default function MarketingNav({ user: initialUser }: MarketingNavProps) {
           className="flex items-center gap-2.5 rounded-lg p-1 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
           aria-label="KeepCoding home"
         >
-          <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg">
+          <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg">
             <Image
               src="/logo2nd.png"
               alt="KeepCoding logo"
-              width={36}
-              height={36}
+              width={32}
+              height={32}
               priority
               className="h-full w-full object-contain"
             />
           </div>
-          <div className="flex flex-col">
-            <span className="text-base font-bold leading-none tracking-tight text-[#F4F4F5]">
-              KeepCoding
-            </span>
-            <span className="mt-1 hidden font-mono text-[10px] font-semibold leading-none tracking-[0.14em] text-[#88BDA4] sm:block">
-              ZERO-AI GYM
-            </span>
-          </div>
+          <span className="text-base font-bold tracking-tight text-[#F4F4F5]">
+            KeepCoding
+          </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
+        <nav className="hidden items-center gap-2 lg:flex" aria-label="Main navigation">
           {NAV_ITEMS.map((item) =>
             item.isAnchor ? (
               <a
                 key={item.href}
                 href={item.href}
-                className="rounded-md px-3 py-2 text-sm font-medium text-zinc-300 transition-colors hover:bg-white/[0.04] hover:text-[#88BDA4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
+                className="rounded-md px-3 py-2 font-mono text-xs uppercase tracking-wider text-zinc-400 transition-colors hover:text-[#F4F4F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
               >
                 {item.label}
               </a>
@@ -118,7 +112,7 @@ export default function MarketingNav({ user: initialUser }: MarketingNavProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                className="rounded-md px-3 py-2 text-sm font-medium text-zinc-300 transition-colors hover:bg-white/[0.04] hover:text-[#88BDA4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
+                className="rounded-md px-3 py-2 font-mono text-xs uppercase tracking-wider text-zinc-400 transition-colors hover:text-[#F4F4F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
               >
                 {item.label}
               </Link>
@@ -148,7 +142,7 @@ export default function MarketingNav({ user: initialUser }: MarketingNavProps) {
             <>
               <Link
                 href="/login"
-                className="hidden min-h-[44px] items-center rounded-md px-3 py-2 text-sm font-medium text-zinc-300 transition-colors hover:text-[#88BDA4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4] lg:inline-flex"
+                className="hidden min-h-[44px] items-center rounded-md px-3 py-2 font-mono text-xs uppercase tracking-wider text-zinc-300 transition-colors hover:text-[#88BDA4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4] lg:inline-flex"
               >
                 Log in
               </Link>
@@ -156,7 +150,7 @@ export default function MarketingNav({ user: initialUser }: MarketingNavProps) {
                 href="/signup"
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#88BDA4] px-4 py-2 text-xs font-semibold text-[#090A0F] transition-colors hover:bg-[#9cd1b8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4] sm:text-sm"
               >
-                <span>Start Free</span>
+                <span>Start</span>
                 <ArrowUpRight size={14} aria-hidden="true" />
               </Link>
             </>
@@ -183,7 +177,7 @@ export default function MarketingNav({ user: initialUser }: MarketingNavProps) {
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm font-medium text-[#F4F4F5] transition-colors hover:bg-[#11131A] hover:text-[#88BDA4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
+                  className="flex min-h-[44px] items-center rounded-lg px-3 py-2 font-mono text-xs uppercase tracking-wider text-[#F4F4F5] transition-colors hover:bg-[#11131A] hover:text-[#88BDA4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
                 >
                   {item.label}
                 </a>
@@ -192,7 +186,7 @@ export default function MarketingNav({ user: initialUser }: MarketingNavProps) {
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm font-medium text-[#F4F4F5] transition-colors hover:bg-[#11131A] hover:text-[#88BDA4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
+                  className="flex min-h-[44px] items-center rounded-lg px-3 py-2 font-mono text-xs uppercase tracking-wider text-[#F4F4F5] transition-colors hover:bg-[#11131A] hover:text-[#88BDA4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
                 >
                   {item.label}
                 </Link>
@@ -201,9 +195,9 @@ export default function MarketingNav({ user: initialUser }: MarketingNavProps) {
             <Link
               href="/challenges"
               onClick={() => setMobileMenuOpen(false)}
-              className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm font-medium text-[#F4F4F5] transition-colors hover:bg-[#11131A] hover:text-[#88BDA4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
+              className="flex min-h-[44px] items-center rounded-lg px-3 py-2 font-mono text-xs uppercase tracking-wider text-[#F4F4F5] transition-colors hover:bg-[#11131A] hover:text-[#88BDA4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
             >
-              Challenge Library
+              60 Challenges
             </Link>
             <div className="mt-2 border-t border-white/[0.08] pt-3">
               {currentUser ? (
@@ -213,7 +207,7 @@ export default function MarketingNav({ user: initialUser }: MarketingNavProps) {
                     setMobileMenuOpen(false);
                     handleSignOut();
                   }}
-                  className="flex min-h-[44px] w-full items-center rounded-lg px-3 py-2 text-left text-sm font-medium text-zinc-400 transition-colors hover:bg-[#11131A] hover:text-[#F4F4F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
+                  className="flex min-h-[44px] w-full items-center rounded-lg px-3 py-2 text-left font-mono text-xs uppercase tracking-wider text-zinc-400 transition-colors hover:bg-[#11131A] hover:text-[#F4F4F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
                 >
                   Log out
                 </button>
@@ -221,9 +215,9 @@ export default function MarketingNav({ user: initialUser }: MarketingNavProps) {
                 <Link
                   href="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm font-medium text-[#88BDA4] transition-colors hover:bg-[#11131A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
+                  className="flex min-h-[44px] items-center rounded-lg px-3 py-2 font-mono text-xs uppercase tracking-wider text-[#88BDA4] transition-colors hover:bg-[#11131A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
                 >
-                  Log in to existing account
+                  Log in
                 </Link>
               )}
             </div>

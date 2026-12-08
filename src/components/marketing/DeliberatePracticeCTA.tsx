@@ -1,59 +1,33 @@
 import Link from 'next/link';
-import { ArrowRight, CheckCircle2, Code2, Terminal } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 export default function DeliberatePracticeCTA() {
   return (
-    <section className="border-b border-white/[0.08] bg-[#090A0F] py-12 sm:py-16">
-      <div className="mx-auto max-w-4xl px-4 sm:px-6">
-        <div className="space-y-6 rounded-2xl border border-[#88BDA4]/30 bg-[#11131A] p-6 text-center sm:p-10">
-          <div className="mx-auto max-w-xl space-y-2.5">
-            <span className="block font-mono text-xs uppercase tracking-wider text-[#88BDA4]">
-              05 // START YOUR DAILY REP
-            </span>
-            <h2 className="text-balance text-2xl font-extrabold tracking-tight text-[#F4F4F5] sm:text-3xl">
-              Do one deliberate rep today.
-            </h2>
-            <p className="mx-auto max-w-md text-sm leading-relaxed text-zinc-300">
-              Create a free account to open the Studio, save private challenges, invite friends, and connect your MCP agent key.
-            </p>
-          </div>
+    <section className="border-b border-white/[0.08] bg-[#090A0F]">
+      <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-14 sm:px-6 sm:py-20 lg:flex-row lg:items-center">
+        <div className="space-y-2">
+          <span className="block font-mono text-[11px] uppercase tracking-[0.16em] text-[#88BDA4]">
+            03 // START
+          </span>
+          <h2 className="text-3xl font-extrabold tracking-tight text-[#F4F4F5] sm:text-5xl">
+            One rep today.
+          </h2>
+        </div>
 
-          <div className="flex flex-col items-stretch justify-center gap-3 pt-1 sm:flex-row sm:items-center">
-            <Link
-              href="/signup"
-              className="btn-primary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4] focus-visible:ring-offset-2 focus-visible:ring-offset-[#090A0F]"
-            >
-              <span>Create Free Account</span>
-              <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-            <Link
-              href="/prompt"
-              className="btn-secondary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
-            >
-              <span>Open Prompt Wizard</span>
-            </Link>
-            <Link
-              href="/challenges"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-white/[0.12] px-5 py-2.5 text-sm font-medium text-zinc-200 transition-colors hover:border-[#88BDA4]/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
-            >
-              <span>Browse 60 Drills</span>
-            </Link>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-5 border-t border-white/[0.08] pt-5 font-mono text-xs text-zinc-300">
-            <div className="flex items-center gap-1.5">
-              <CheckCircle2 size={13} className="text-[#88BDA4]" aria-hidden="true" />
-              <span>60 Built-in Challenges</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Terminal size={13} className="text-[#88BDA4]" aria-hidden="true" />
-              <span>MCP HTTP Ready</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Code2 size={13} className="text-[#88BDA4]" aria-hidden="true" />
-              <span>Zero Autocomplete</span>
-            </div>
-          </div>
+        <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center">
+          <Link
+            href="/signup"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#88BDA4] px-6 py-2.5 text-sm font-semibold text-[#090A0F] transition-colors hover:bg-[#9cd1b8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4] focus-visible:ring-offset-2 focus-visible:ring-offset-[#090A0F]"
+          >
+            <span>Start Practicing</span>
+            <ArrowRight size={15} aria-hidden="true" />
+          </Link>
+          <Link
+            href="/prompt"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-white/[0.14] px-5 py-2.5 font-mono text-xs uppercase tracking-wider text-zinc-200 transition-colors hover:border-[#88BDA4]/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88BDA4]"
+          >
+            Prompt Wizard
+          </Link>
         </div>
       </div>
     </section>

@@ -18,6 +18,10 @@ const requiredFiles = [
   'MarketingNav.tsx',
   'HeroSection.tsx',
   'ValuePillars.tsx',
+  'StudioFeatureSection.tsx',
+  'PromptCreatorSection.tsx',
+  'McpFeatureSection.tsx',
+  'InvitesFeatureSection.tsx',
   'TrackGrid.tsx',
   'DeliberatePracticeCTA.tsx',
   'MarketingFooter.tsx',
@@ -78,6 +82,10 @@ assert(!pageContent.includes('\u2014'), 'Zero em dashes in src/app/page.tsx');
 assert(pageContent.includes('MarketingNav'), 'src/app/page.tsx includes MarketingNav');
 assert(pageContent.includes('HeroSection'), 'src/app/page.tsx includes HeroSection');
 assert(pageContent.includes('ValuePillars'), 'src/app/page.tsx includes ValuePillars');
+assert(pageContent.includes('StudioFeatureSection'), 'src/app/page.tsx includes StudioFeatureSection');
+assert(pageContent.includes('PromptCreatorSection'), 'src/app/page.tsx includes PromptCreatorSection');
+assert(pageContent.includes('McpFeatureSection'), 'src/app/page.tsx includes McpFeatureSection');
+assert(pageContent.includes('InvitesFeatureSection'), 'src/app/page.tsx includes InvitesFeatureSection');
 assert(pageContent.includes('TrackGrid'), 'src/app/page.tsx includes TrackGrid');
 
 // Regression check: browser client returns null safely when NEXT_PUBLIC_SUPABASE_* is absent

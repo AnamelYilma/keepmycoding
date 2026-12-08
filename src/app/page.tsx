@@ -4,6 +4,10 @@ import { redirect } from 'next/navigation';
 import MarketingNav from '@/components/marketing/MarketingNav';
 import HeroSection from '@/components/marketing/HeroSection';
 import ValuePillars from '@/components/marketing/ValuePillars';
+import StudioFeatureSection from '@/components/marketing/StudioFeatureSection';
+import PromptCreatorSection from '@/components/marketing/PromptCreatorSection';
+import McpFeatureSection from '@/components/marketing/McpFeatureSection';
+import InvitesFeatureSection from '@/components/marketing/InvitesFeatureSection';
 import TrackGrid from '@/components/marketing/TrackGrid';
 import DeliberatePracticeCTA from '@/components/marketing/DeliberatePracticeCTA';
 import MarketingFooter from '@/components/marketing/MarketingFooter';
@@ -33,6 +37,10 @@ export default function HomePage() {
       <main className="flex-1">
         <HeroSection />
         <ValuePillars />
+        <StudioFeatureSection />
+        <PromptCreatorSection />
+        <McpFeatureSection />
+        <InvitesFeatureSection />
         <TrackGrid />
         <DeliberatePracticeCTA />
       </main>

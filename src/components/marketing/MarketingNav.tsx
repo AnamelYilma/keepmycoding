@@ -14,6 +14,8 @@ interface MarketingNavProps {
 
 const NAV_ITEMS = [
   { href: '#how', label: 'Loop', isAnchor: true },
+  { href: '#studio', label: 'Studio', isAnchor: true },
+  { href: '#mcp', label: 'MCP', isAnchor: true },
   { href: '#tracks', label: 'Tracks', isAnchor: true },
   { href: '/about', label: 'Story', isAnchor: false },
 ];

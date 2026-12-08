@@ -111,6 +111,9 @@ assert(
 const interactiveFiles = [
   'src/components/marketing/MarketingNav.tsx',
   'src/components/marketing/HeroSection.tsx',
+  'src/components/marketing/StudioFeatureSection.tsx',
+  'src/components/marketing/McpFeatureSection.tsx',
+  'src/components/marketing/InvitesFeatureSection.tsx',
   'src/components/marketing/TrackGrid.tsx',
   'src/components/home/MasterPromptCard.tsx',
   'src/components/home/PasteChallengeBox.tsx',

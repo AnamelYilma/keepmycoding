@@ -40,7 +40,7 @@ export default function TrackGrid() {
         <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div className="space-y-1.5">
             <span className="block font-mono text-[11px] uppercase tracking-[0.16em] text-[#88BDA4]">
-              02 // 10 TRACKS · LEVELS 1 TO 12
+              06 // 10 TRACKS · LEVELS 1 TO 12
             </span>
             <h2 className="text-2xl font-extrabold tracking-tight text-[#F4F4F5] sm:text-3xl">
               Production curriculum.

@@ -7,7 +7,7 @@ export default function DeliberatePracticeCTA() {
       <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-14 sm:px-6 sm:py-20 lg:flex-row lg:items-center">
         <div className="space-y-2">
           <span className="block font-mono text-[11px] uppercase tracking-[0.16em] text-[#88BDA4]">
-            03 // START
+            07 // START
           </span>
           <h2 className="text-3xl font-extrabold tracking-tight text-[#F4F4F5] sm:text-5xl">
             One rep today.

@@ -30,8 +30,9 @@ export default function HomePage() {
       <Suspense fallback={null}>
         <SignedInRedirect />
       </Suspense>
+      <MarketingNav />
       <main className="flex-1">
-        <HeroSection nav={<MarketingNav />} />
+        <HeroSection />
         <ValuePillars />
         <VisualShowcase />
         <TrackGrid />

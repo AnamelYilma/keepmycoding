@@ -5,7 +5,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { LogOut, Plus, User } from 'lucide-react';
-import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { createSupabaseBrowserClient, hasSupabaseBrowserConfig } from '@/lib/supabase/client';
+import { signOutAction } from '@/app/auth/actions';
 
 interface AppNavProps {
   user?: { id: string; email?: string; name: string } | null;
@@ -20,7 +21,11 @@ function AppNavInner({ user: initialUser }: AppNavProps) {
   const currentTab = searchParams.get('tab');
 
   const candidateUser = initialUser !== undefined ? initialUser : (clientUser ?? null);
-  const authResolved = initialUser !== undefined || clientUser !== undefined || signedOutUserId !== null;
+  const authResolved =
+    initialUser !== undefined ||
+    clientUser !== undefined ||
+    signedOutUserId !== null ||
+    !hasSupabaseBrowserConfig();
   const currentUser = candidateUser && signedOutUserId === candidateUser.id ? null : candidateUser;
 
   useEffect(() => {
@@ -29,6 +34,9 @@ function AppNavInner({ user: initialUser }: AppNavProps) {
     }
     let active = true;
     const supabase = createSupabaseBrowserClient();
+    if (!supabase) {
+      return;
+    }
     supabase.auth
       .getUser()
       .then(({ data: { user } }) => {
@@ -54,11 +62,12 @@ function AppNavInner({ user: initialUser }: AppNavProps) {
   async function handleSignOut() {
     try {
       const supabase = createSupabaseBrowserClient();
-      await supabase.auth.signOut();
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
       if (currentUser) setSignedOutUserId(currentUser.id);
       setClientUser(null);
-      router.push('/');
-      router.refresh();
+      await signOutAction();
     } catch {
       router.push('/');
     }

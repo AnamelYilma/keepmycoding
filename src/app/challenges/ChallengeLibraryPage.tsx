@@ -92,6 +92,9 @@ export default function ChallengeLibraryPage({
   useEffect(() => {
     let active = true;
     const supabase = createSupabaseBrowserClient();
+    if (!supabase) {
+      return;
+    }
     supabase.auth
       .getUser()
       .then(({ data: { user: authUser } }) => {

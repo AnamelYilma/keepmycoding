@@ -1,5 +1,7 @@
 import fs from 'fs';
 import path from 'path';
+import { TRACK_DEFINITIONS } from '@/lib/prompts/master-prompt';
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 function assert(condition: boolean, message: string) {
   if (!condition) {
@@ -17,18 +19,17 @@ const requiredFiles = [
   'HeroSection.tsx',
   'InteractiveHeroWorkbench.tsx',
   'ValuePillars.tsx',
+  'VisualShowcase.tsx',
   'TrackGrid.tsx',
   'DeliberatePracticeCTA.tsx',
-  'MarketingFooter.tsx'
+  'MarketingFooter.tsx',
 ];
 
-// Check file existence
 for (const file of requiredFiles) {
   const fullPath = path.join(marketingDir, file);
   assert(fs.existsSync(fullPath), `Marketing file exists: ${file}`);
 }
 
-// Check for em dashes, banned icons, and banned buzzwords
 for (const file of requiredFiles) {
   const fullPath = path.join(marketingDir, file);
   const content = fs.readFileSync(fullPath, 'utf8');
@@ -36,12 +37,38 @@ for (const file of requiredFiles) {
   assert(!content.includes('\u2014'), `Zero em dashes in ${file}`);
   assert(!content.includes('Sparkles'), `No Sparkles icon in ${file}`);
   assert(!content.includes('Zap'), `No Zap icon in ${file}`);
-  assert(!content.includes('supercharge'), `No 'supercharge' buzzword in ${file}`);
-  assert(!content.includes('revolutionary'), `No 'revolutionary' buzzword in ${file}`);
-  assert(!content.includes('seamlessly'), `No 'seamlessly' buzzword in ${file}`);
+  assert(!content.includes('Wand2'), `No Wand2 icon in ${file}`);
+  assert(!content.toLowerCase().includes('supercharge'), `No 'supercharge' buzzword in ${file}`);
+  assert(!content.toLowerCase().includes('revolutionary'), `No 'revolutionary' buzzword in ${file}`);
+  assert(!content.toLowerCase().includes('seamlessly'), `No 'seamlessly' buzzword in ${file}`);
+  assert(!content.includes('hero-climber'), `Retired legacy climber image in ${file}`);
+  assert(!content.includes('taking-control'), `Retired mismatched cartoon image in ${file}`);
 }
 
-// Check page.tsx wiring
+// Check HeroSection & MarketingNav mobile-first non-split architecture
+const heroContent = fs.readFileSync(path.join(marketingDir, 'HeroSection.tsx'), 'utf8');
+assert(!heroContent.includes('clipPath'), 'HeroSection no longer uses rigid SVG clipPath notches');
+assert(heroContent.includes('InteractiveHeroWorkbench'), 'HeroSection mounts interactive drill directly in first-section stack');
+
+const navContent = fs.readFileSync(path.join(marketingDir, 'MarketingNav.tsx'), 'utf8');
+assert(!navContent.includes("minWidth: '240px'"), 'MarketingNav removes colliding 240px minWidth lock');
+assert(navContent.includes('lg:hidden') && navContent.includes('lg:flex'), 'MarketingNav uses lg breakpoint so compact viewports keep mobile menu');
+
+// Check real product coverage across landing components
+const pillarsContent = fs.readFileSync(path.join(marketingDir, 'ValuePillars.tsx'), 'utf8');
+assert(pillarsContent.includes('/api/mcp'), 'ValuePillars showcases real /api/mcp endpoint');
+assert(pillarsContent.includes('/prompt'), 'ValuePillars links to Prompt Wizard');
+assert(pillarsContent.includes('60'), 'ValuePillars states real 60 built-in challenge count');
+
+const trackContent = fs.readFileSync(path.join(marketingDir, 'TrackGrid.tsx'), 'utf8');
+assert(trackContent.includes('TRACK_DEFINITIONS'), 'TrackGrid sources all 10 tracks from TRACK_DEFINITIONS');
+assert(Object.keys(TRACK_DEFINITIONS).length === 10, 'TRACK_DEFINITIONS defines all 10 engineering tracks');
+
+const ctaContent = fs.readFileSync(path.join(marketingDir, 'DeliberatePracticeCTA.tsx'), 'utf8');
+assert(!ctaContent.includes('No account required'), 'DeliberatePracticeCTA avoids inaccurate no-account claim');
+assert(!ctaContent.includes('ambient-glow'), 'DeliberatePracticeCTA avoids blurry glow blobs');
+
+// Check page.tsx wiring and semantic landmarks
 const pagePath = path.resolve(__dirname, '../../../app/page.tsx');
 assert(fs.existsSync(pagePath), 'src/app/page.tsx exists');
 const pageContent = fs.readFileSync(pagePath, 'utf8');
@@ -50,29 +77,29 @@ assert(pageContent.includes('MarketingNav'), 'src/app/page.tsx includes Marketin
 assert(pageContent.includes('HeroSection'), 'src/app/page.tsx includes HeroSection');
 assert(pageContent.includes('ValuePillars'), 'src/app/page.tsx includes ValuePillars');
 assert(pageContent.includes('TrackGrid'), 'src/app/page.tsx includes TrackGrid');
-assert(!pageContent.includes('landing-page-2'), 'src/app/page.tsx no longer depends on landing-page-2');
+assert(!pageContent.includes('landing-page-2'), 'src/app/page.tsx does not depend on landing-page-2');
 
-// Verify Interactive Workbench Comparison Logic
-function evaluateCondition(exp: number, now: number, op: string): boolean {
-  switch (op) {
-    case '<=': return exp <= now;
-    case '<': return exp < now;
-    case '>=': return exp >= now;
-    case '>': return exp > now;
-    default: return false;
-  }
+const workbenchContent = fs.readFileSync(path.join(marketingDir, 'InteractiveHeroWorkbench.tsx'), 'utf8');
+for (const lang of ['TypeScript', 'Python', 'Go', 'Rust', 'PHP']) {
+  assert(workbenchContent.includes(lang), `InteractiveHeroWorkbench supports ${lang}`);
 }
 
-const pastExp = 1000;
-const futureExp = 2000;
-const currentNow = 1500;
-
-// Correct operator '<='
-assert(evaluateCondition(pastExp, currentNow, '<=') === true, 'Past token is expired with <= operator');
-assert(evaluateCondition(futureExp, currentNow, '<=') === false, 'Future token is active with <= operator');
-
-// Buggy operator '>='
-assert(evaluateCondition(pastExp, currentNow, '>=') === false, 'Buggy operator >= incorrectly flags past token as not expired');
-assert(evaluateCondition(futureExp, currentNow, '>=') === true, 'Buggy operator >= incorrectly flags future token as expired');
+// Regression check: browser client must return null instead of throwing when NEXT_PUBLIC_SUPABASE_* is absent
+const prevUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const prevPub = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const prevAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+try {
+  delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+  delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  assert(
+    createSupabaseBrowserClient() === null,
+    'createSupabaseBrowserClient returns null safely when NEXT_PUBLIC_SUPABASE_* vars are absent'
+  );
+} finally {
+  if (prevUrl !== undefined) process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl;
+  if (prevPub !== undefined) process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = prevPub;
+  if (prevAnon !== undefined) process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = prevAnon;
+}
 
 console.log('--- Marketing Page Verification: All checks passed! ---');
